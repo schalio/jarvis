@@ -7,11 +7,20 @@ def recherche_web(query: str, max_results: int = SEARCH_MAX_RESULTS) -> str:
     try:
         print(f"[Recherche] Requête : {query}")
         with DDGS() as ddgs:
-            # Utilise la recherche d'actualités si la requête parle de news
+            results = []
+
+            # Essaie d'abord la recherche d'actualités si pertinent
             if any(mot in query.lower() for mot in ["actualité", "actualites", "news", "dernières"]):
-                results = list(ddgs.news(query, max_results=max_results))
-                print("[Recherche] Mode actualités")
-            else:
+                try:
+                    results = list(ddgs.news(query, max_results=max_results))
+                    if results:
+                        print("[Recherche] Mode actualités")
+                except Exception:
+                    print("[Recherche] Mode actualités échoué, bascule sur recherche classique")
+                    results = []
+
+            # Fallback ou recherche normale
+            if not results:
                 results = list(ddgs.text(query, max_results=max_results))
 
         print(f"[Recherche] {len(results)} résultats trouvés")
