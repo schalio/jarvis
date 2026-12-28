@@ -11,8 +11,8 @@ START_MENU_DIRS = [
 
 
 def find_shortcuts(query: str) -> list[Path]:
-    """Cherche les raccourcis .lnk dont le nom contient la requête."""
-    query = query.lower()
+    """Cherche les raccourcis .lnk dont le nom contient la requête (matching plus souple)."""
+    query = query.lower().strip()
     matches = []
 
     for base in START_MENU_DIRS:
@@ -20,9 +20,12 @@ def find_shortcuts(query: str) -> list[Path]:
             continue
         for lnk in base.rglob("*.lnk"):
             name = lnk.stem.lower()
-            if query in name:
+            # Matching souple : le query est dans le nom, ou le nom commence par le query
+            if query in name or name.startswith(query):
                 matches.append(lnk)
 
+    # Trie pour privilégier les correspondances exactes ou au début
+    matches.sort(key=lambda p: (not p.stem.lower().startswith(query), len(p.stem)))
     return matches
 
 
@@ -45,16 +48,22 @@ def open_app(query: str) -> str:
 
     # Recherche dans les raccourcis
     matches = find_shortcuts(query)
-    if not matches:
-        return f"Je n'ai pas trouvé d'application correspondant à '{query}'."
+    if matches:
+        shortcut = matches[0]
+        try:
+            os.startfile(shortcut)
+            return f"J'ouvre {shortcut.stem}."
+        except Exception as e:
+            return f"Impossible d'ouvrir {shortcut.stem} : {e}"
 
-    # Prend le premier résultat (le plus pertinent en pratique)
-    shortcut = matches[0]
+    # Tentative de lancement direct via la commande start (pour les apps Store / modernes)
     try:
-        os.startfile(shortcut)
-        return f"J'ouvre {shortcut.stem}."
-    except Exception as e:
-        return f"Impossible d'ouvrir {shortcut.stem} : {e}"
+        subprocess.Popen(f'start "" "{query}"', shell=True)
+        return f"J'essaie d'ouvrir {query}."
+    except Exception:
+        pass
+
+    return f"Je n'ai pas trouvé d'application correspondant à '{query}'."
 
 
 def is_open_command(texte: str) -> bool:
