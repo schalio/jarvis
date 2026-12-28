@@ -1,5 +1,5 @@
 from jarvis.wakeword import wait_for_wakeword
-from jarvis.audio import record_continuous
+from jarvis.audio import record_command
 from jarvis.stt import transcribe
 from jarvis.brain import repondre
 from jarvis.tts import speak
@@ -29,8 +29,7 @@ def main():
                 continue
 
             # 2. Enregistre la commande qui suit
-            print("Je t'écoute...")
-            audio = record_continuous()
+            audio = record_command()
             if audio is None or len(audio) < 8000:
                 print("Trop court, réessaie.")
                 continue
