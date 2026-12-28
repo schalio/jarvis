@@ -11,6 +11,9 @@ def nettoyer_pour_voix(texte: str) -> str:
     # Tirets dans les mots composés uniquement (après-midi → après midi)
     texte = re.sub(r"(?<=[a-zA-Zàâäéèêëïîôùûüç])-(?=[a-zA-Zàâäéèêëïîôùûüç])", " ", texte)
 
+    # Plages de nombres (20-25 → 20 à 25)
+    texte = re.sub(r"(\d+)\s*-\s*(\d+)", r"\1 à \2", texte)
+
     # Puissances
     texte = texte.replace("²", " au carré")
     texte = texte.replace("³", " au cube")
