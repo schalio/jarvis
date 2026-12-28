@@ -1,4 +1,4 @@
-from jarvis.audio import record_until_release
+from jarvis.audio import record_continuous
 from jarvis.stt import transcribe
 from jarvis.brain import repondre
 from jarvis.tts import speak
@@ -16,15 +16,14 @@ def doit_quitter(texte: str) -> bool:
 
 
 def main():
-    print("\n=== Jarvis prêt ===")
-    print("Maintiens la barre ESPACE pour parler, relâche pour envoyer.")
-    print("Dis 'arrête' ou 'au revoir' pour quitter.")
+    print("\n=== Jarvis prêt (écoute continue) ===")
+    print("Parle quand tu veux. Dis 'arrête' ou 'au revoir' pour quitter.")
+    print("Appuie sur ESC pour interrompre l'enregistrement en cours.")
 
     while True:
         try:
-            audio = record_until_release()
+            audio = record_continuous()
             if audio is None or len(audio) < 8000:
-                print("Trop court, réessaie.")
                 continue
 
             text = transcribe(audio)
@@ -34,7 +33,6 @@ def main():
 
             print(f"\nTu as dit : {text}")
 
-            # Vérification de la commande d'arrêt
             if doit_quitter(text):
                 print("Arrêt demandé.")
                 speak("Au revoir.")
