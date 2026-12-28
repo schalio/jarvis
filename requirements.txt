@@ -9,3 +9,5 @@ pygame
 ddgs
 pycaw
 feedparser
+openwakeword
+onnxruntime
