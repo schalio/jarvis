@@ -1,27 +1,48 @@
 from ddgs import DDGS
+import feedparser
 from config import SEARCH_MAX_RESULTS
 
 
+def recherche_actualites_google(max_results: int = 5) -> str:
+    """Récupère les dernières actualités via le flux RSS de Google Actualités (France)."""
+    try:
+        url = "https://news.google.com/rss?hl=fr&gl=FR&ceid=FR:fr"
+        feed = feedparser.parse(url)
+
+        if not feed.entries:
+            return "Aucune actualité trouvée."
+
+        resume = ""
+        for i, entry in enumerate(feed.entries[:max_results], 1):
+            titre = entry.get("title", "")
+            source = entry.get("source", {}).get("title", "") if isinstance(entry.get("source"), dict) else ""
+            resume += f"{i}. {titre}"
+            if source:
+                resume += f" ({source})"
+            resume += "\n\n"
+            print(f"  → {titre[:80]}")
+
+        return resume.strip()
+    except Exception as e:
+        print(f"[Actualités] Erreur RSS : {e}")
+        return ""
+
+
 def recherche_web(query: str, max_results: int = SEARCH_MAX_RESULTS) -> str:
-    """Effectue une recherche DuckDuckGo et renvoie un résumé textuel."""
+    """Effectue une recherche et renvoie un résumé textuel."""
     try:
         print(f"[Recherche] Requête : {query}")
+
+        # Pour les actualités générales, utilise Google Actualités RSS
+        if any(mot in query.lower() for mot in ["actualité", "actualites", "news", "dernières", "actu"]):
+            print("[Recherche] Mode Google Actualités (RSS)")
+            resultat = recherche_actualites_google(max_results)
+            if resultat:
+                return resultat
+
+        # Sinon recherche classique DuckDuckGo
         with DDGS() as ddgs:
-            results = []
-
-            # Essaie d'abord la recherche d'actualités si pertinent
-            if any(mot in query.lower() for mot in ["actualité", "actualites", "news", "dernières"]):
-                try:
-                    results = list(ddgs.news(query, max_results=max_results))
-                    if results:
-                        print("[Recherche] Mode actualités")
-                except Exception:
-                    print("[Recherche] Mode actualités échoué, bascule sur recherche classique")
-                    results = []
-
-            # Fallback ou recherche normale
-            if not results:
-                results = list(ddgs.text(query, max_results=max_results))
+            results = list(ddgs.text(query, max_results=max_results))
 
         print(f"[Recherche] {len(results)} résultats trouvés")
 
@@ -31,12 +52,8 @@ def recherche_web(query: str, max_results: int = SEARCH_MAX_RESULTS) -> str:
         resume = ""
         for i, r in enumerate(results, 1):
             titre = r.get("title", "")
-            corps = r.get("body") or r.get("excerpt") or ""
-            source = r.get("source", "")
-            resume += f"{i}. {titre}"
-            if source:
-                resume += f" ({source})"
-            resume += f"\n{corps}\n\n"
+            corps = r.get("body") or ""
+            resume += f"{i}. {titre}\n{corps}\n\n"
             print(f"  → {titre[:80]}")
 
         return resume.strip()
