@@ -9,8 +9,8 @@ Assistant vocal personnel pour Windows 11.
 - Synthèse vocale (edge-tts)
 - Recherche internet (DuckDuckGo)
 - Contrôle du volume Windows
-- Ouverture d'applications (menu Démarrer)
-- Activation par touche (ESPACE)
+- Ouverture d'applications (menu Démarrer + Microsoft Store)
+- Écoute continue (détection de voix)
 - Arrêt vocal
 
 ## Installation
@@ -30,7 +30,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Maintiens la touche **ESPACE** pour parler.
+Jarvis écoute en continu. Parle quand tu veux.
 
 ## Commandes utiles
 
@@ -38,21 +38,15 @@ Maintiens la touche **ESPACE** pour parler.
 - "Monte le volume" / "Baisse le volume"
 - "Volume à 50 %"
 - "Mute" / "Coupe le son"
-- "Quel est le volume ?"
 
 ### Applications
 - "Ouvre Chrome"
-- "Lance Spotify"
+- "Lance Deezer"
 - "Ouvre l'explorateur"
-- "Démarre la calculatrice"
 
 ### Arrêt
-- "Arrête" / "Stop" / "Au revoir" / "Quitte"
+- "Arrête" / "Au revoir" / "Quitte"
 
 ## Configuration
 
-Modifie `config.py` pour changer :
-- Le modèle Ollama
-- Le périphérique micro
-- La voix TTS
-- etc.
+Modifie `config.py` et les seuils dans `jarvis/audio.py` si besoin.
