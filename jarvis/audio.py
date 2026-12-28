@@ -14,7 +14,8 @@ pygame.mixer.init()
 def record_until_release() -> np.ndarray | None:
     """Enregistre l'audio tant que la touche ESPACE est maintenue."""
     print("\nAppuie et maintiens ESPACE pour parler...")
-    keyboard.wait("space")
+    # suppress=True empêche les espaces de s'afficher dans le terminal
+    keyboard.wait("space", suppress=True)
     print("Enregistrement... (relâche quand tu as fini)")
 
     recording = []
