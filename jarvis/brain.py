@@ -4,6 +4,7 @@ from datetime import datetime
 from jarvis.search import recherche_web, a_besoin_internet
 from jarvis.utils import nettoyer_requete
 from jarvis.volume import get_volume, set_volume, change_volume, mute, unmute, toggle_mute, is_muted
+from jarvis.apps import open_app, is_open_command
 from config import (
     OLLAMA_MODEL,
     OLLAMA_TEMPERATURE,
@@ -51,6 +52,23 @@ def gerer_volume(texte: str) -> str | None:
     return None
 
 
+def gerer_applications(texte: str) -> str | None:
+    """Détecte et exécute les commandes d'ouverture d'applications."""
+    if not is_open_command(texte):
+        return None
+
+    # Extrait le nom de l'application (tout ce qui suit le verbe)
+    t = texte.lower()
+    for verbe in ["ouvre", "ouvrir", "lance", "lancer", "démarre", "demarre", "start"]:
+        if verbe in t:
+            app_name = t.split(verbe, 1)[1].strip()
+            # Nettoyage léger
+            app_name = re.sub(r"^(l'|le |la |les |un |une |du |des )", "", app_name)
+            if app_name:
+                return open_app(app_name)
+    return None
+
+
 def repondre(texte: str) -> str:
     """Génère une réponse via Ollama, avec recherche web et commandes système si nécessaire."""
     # Commandes de volume en priorité
@@ -58,6 +76,12 @@ def repondre(texte: str) -> str:
     if reponse_volume:
         print(f"[Volume] {reponse_volume}")
         return reponse_volume
+
+    # Commandes d'applications
+    reponse_app = gerer_applications(texte)
+    if reponse_app:
+        print(f"[Apps] {reponse_app}")
+        return reponse_app
 
     print("Réflexion en cours (Ollama)...")
 
