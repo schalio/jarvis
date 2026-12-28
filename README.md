@@ -4,14 +4,13 @@ Assistant vocal personnel pour Windows 11.
 
 ## Fonctionnalités actuelles
 
+- Wake word local ("Hey Jarvis" avec openWakeWord)
 - Reconnaissance vocale (faster-whisper)
 - Cerveau local (Ollama)
 - Synthèse vocale (edge-tts)
 - Recherche internet + actualités (Google Actualités)
 - Contrôle du volume Windows
 - Ouverture d'applications
-- Écoute continue avec mot d'activation ("Jarvis")
-- Arrêt vocal
 
 ## Installation
 
@@ -27,20 +26,11 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Dis **"Jarvis"** suivi de ta demande.
+Dis **"Hey Jarvis"** puis ta demande.
 
-## Commandes utiles
+## Exemples
 
-### Volume
-- "Jarvis, monte le volume"
-- "Jarvis, volume à 40 %"
-
-### Applications
-- "Jarvis, ouvre Chrome"
-- "Jarvis, lance Deezer"
-
-### Actualités
-- "Jarvis, quelles sont les dernières actualités ?"
-
-### Arrêt
-- "Jarvis, arrête" / "Jarvis, au revoir"
+- "Hey Jarvis, quelle heure est-il ?"
+- "Hey Jarvis, ouvre Chrome"
+- "Hey Jarvis, quelles sont les actualités ?"
+- "Hey Jarvis, au revoir"
