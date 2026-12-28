@@ -1,9 +1,19 @@
 import os
 import datetime
+import locale
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
+
+# Force la locale française pour les noms de jours
+try:
+    locale.setlocale(locale.LC_TIME, "fr_FR.UTF-8")
+except locale.Error:
+    try:
+        locale.setlocale(locale.LC_TIME, "French_France.1252")  # Windows
+    except locale.Error:
+        pass  # on garde l'anglais si ça échoue
 
 # Scope en lecture seule
 SCOPES = ["https://www.googleapis.com/auth/calendar.readonly"]
@@ -68,7 +78,6 @@ def get_events(days: int = 1) -> str:
             start = event["start"].get("dateTime", event["start"].get("date"))
             summary = event.get("summary", "(sans titre)")
 
-            # Formatage simple de l'heure
             try:
                 dt = datetime.datetime.fromisoformat(start.replace("Z", "+00:00"))
                 heure = dt.strftime("%H:%M")
