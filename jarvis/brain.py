@@ -5,6 +5,7 @@ from jarvis.search import recherche_web, a_besoin_internet
 from jarvis.utils import nettoyer_requete
 from jarvis.volume import get_volume, set_volume, change_volume, mute, unmute, toggle_mute, is_muted
 from jarvis.apps import open_app, is_open_command
+from jarvis.calendar_google import get_events, is_calendar_command
 from config import (
     OLLAMA_MODEL,
     OLLAMA_TEMPERATURE,
@@ -17,7 +18,6 @@ def gerer_volume(texte: str) -> str | None:
     """Détecte et exécute les commandes de volume. Retourne un message ou None."""
     t = texte.lower()
 
-    # Mute / unmute
     if any(mot in t for mot in ["mute", "coupe le son", "silence", "tais-toi"]):
         mute()
         return "Son coupé."
@@ -28,14 +28,12 @@ def gerer_volume(texte: str) -> str | None:
         etat = toggle_mute()
         return "Son coupé." if etat else "Son réactivé."
 
-    # Volume à un pourcentage précis
     match = re.search(r"volume.*?(\d{1,3})\s*%?", t)
     if match:
         percent = int(match.group(1))
         set_volume(percent)
         return f"Volume réglé à {percent} %."
 
-    # Monter / baisser
     if any(mot in t for mot in ["monte le volume", "augmente le volume", "volume plus fort", "plus fort"]):
         new = change_volume(10)
         return f"Volume à {new} %."
@@ -43,7 +41,6 @@ def gerer_volume(texte: str) -> str | None:
         new = change_volume(-10)
         return f"Volume à {new} %."
 
-    # Demander le volume actuel
     if any(mot in t for mot in ["quel est le volume", "volume actuel", "niveau du volume"]):
         vol = get_volume()
         muted = " (coupé)" if is_muted() else ""
@@ -57,12 +54,10 @@ def gerer_applications(texte: str) -> str | None:
     if not is_open_command(texte):
         return None
 
-    # Extrait le nom de l'application (tout ce qui suit le verbe)
     t = texte.lower()
     for verbe in ["ouvre", "ouvrir", "lance", "lancer", "démarre", "demarre", "start"]:
         if verbe in t:
             app_name = t.split(verbe, 1)[1].strip()
-            # Nettoyage : articles + ponctuation
             app_name = re.sub(r"^(l'|le |la |les |un |une |du |des )", "", app_name)
             app_name = re.sub(r"[^\w\sàâäéèêëïîôùûüç-]", "", app_name).strip()
             if app_name:
@@ -70,9 +65,24 @@ def gerer_applications(texte: str) -> str | None:
     return None
 
 
+def gerer_calendrier(texte: str) -> str | None:
+    """Détecte et exécute les commandes de calendrier."""
+    if not is_calendar_command(texte):
+        return None
+
+    t = texte.lower()
+    if "demain" in t:
+        return get_events(days=2)
+    elif "semaine" in t or "cette semaine" in t:
+        return get_events(days=7)
+    else:
+        # Par défaut : aujourd'hui
+        return get_events(days=1)
+
+
 def repondre(texte: str) -> str:
     """Génère une réponse via Ollama, avec recherche web et commandes système si nécessaire."""
-    # Commandes de volume en priorité
+    # Commandes de volume
     reponse_volume = gerer_volume(texte)
     if reponse_volume:
         print(f"[Volume] {reponse_volume}")
@@ -84,13 +94,18 @@ def repondre(texte: str) -> str:
         print(f"[Apps] {reponse_app}")
         return reponse_app
 
+    # Commandes de calendrier
+    reponse_cal = gerer_calendrier(texte)
+    if reponse_cal:
+        print(f"[Calendrier] {reponse_cal}")
+        return reponse_cal
+
     print("Réflexion en cours (Ollama)...")
 
     maintenant = datetime.now()
     date_str = maintenant.strftime("%A %d %B %Y")
     heure_str = maintenant.strftime("%H:%M")
 
-    # Recherche web
     contexte_web = ""
     if a_besoin_internet(texte):
         requete_propre = nettoyer_requete(texte)
@@ -138,7 +153,6 @@ def repondre(texte: str) -> str:
         reponse = response["message"]["content"].strip()
         print(f"[DEBUG brut] {reponse}")
 
-        # Nettoyage des balises de réflexion
         reponse = re.sub(r"<think>.*?</think>", "", reponse, flags=re.DOTALL | re.IGNORECASE)
         reponse = re.sub(r"Thinking\.\.\..*?(done thinking\.|$)", "", reponse, flags=re.DOTALL | re.IGNORECASE)
         reponse = reponse.strip()
