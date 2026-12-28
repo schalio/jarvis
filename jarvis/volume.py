@@ -10,20 +10,24 @@ def _get_volume_interface():
 def get_volume() -> int:
     """Retourne le volume actuel en pourcentage (0-100)."""
     volume = _get_volume_interface()
-    # GetMasterVolumeLevelScalar renvoie une valeur entre 0.0 et 1.0
     return int(volume.GetMasterVolumeLevelScalar() * 100)
 
 
 def set_volume(percent: int):
-    """Définit le volume en pourcentage (0-100)."""
+    """Définit le volume en pourcentage (0-100). Démute automatiquement si nécessaire."""
     percent = max(0, min(100, percent))
     volume = _get_volume_interface()
+
+    # Démute si le son était coupé
+    if volume.GetMute():
+        volume.SetMute(0, None)
+
     volume.SetMasterVolumeLevelScalar(percent / 100.0, None)
     return percent
 
 
 def change_volume(delta: int):
-    """Modifie le volume de delta pourcents (+ ou -)."""
+    """Modifie le volume de delta pourcents (+ ou -). Démute automatiquement."""
     current = get_volume()
     return set_volume(current + delta)
 
