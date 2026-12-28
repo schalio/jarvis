@@ -27,6 +27,9 @@ def record_until_release() -> np.ndarray | None:
             if time.time() - start > 30:
                 break
 
+    # Efface les éventuels espaces affichés par la console
+    print("\r" + " " * 80 + "\r", end="")
+
     if not recording:
         print("Rien enregistré.")
         return None
