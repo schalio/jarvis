@@ -14,14 +14,16 @@ def nettoyer_pour_voix(texte: str) -> str:
     # Supprime les dollars
     texte = texte.replace("$", "")
 
+    # Supprime les sources entre parenthèses à la fin des phrases (Le Monde.fr, franceinfo, etc.)
+    texte = re.sub(r"\s*\([^)]*(?:\.fr|info|monde|BFM|HuffPost|tv5|Reuters)[^)]*\)", "", texte, flags=re.IGNORECASE)
+
     # Remplace les listes numérotées pour une meilleure lecture vocale
-    # "1. " → "Premièrement, " etc. ou simplement retire le numéro
     texte = re.sub(r"^\s*1\.\s+", "Premièrement, ", texte, flags=re.MULTILINE)
     texte = re.sub(r"^\s*2\.\s+", "Deuxièmement, ", texte, flags=re.MULTILINE)
     texte = re.sub(r"^\s*3\.\s+", "Troisièmement, ", texte, flags=re.MULTILINE)
     texte = re.sub(r"^\s*4\.\s+", "Quatrièmement, ", texte, flags=re.MULTILINE)
     texte = re.sub(r"^\s*5\.\s+", "Cinquièmement, ", texte, flags=re.MULTILINE)
-    texte = re.sub(r"^\s*\d+\.\s+", "", texte, flags=re.MULTILINE)  # les autres
+    texte = re.sub(r"^\s*\d+\.\s+", "", texte, flags=re.MULTILINE)
 
     # Tirets dans les mots composés uniquement (après-midi → après midi)
     texte = re.sub(r"(?<=[a-zA-Zàâäéèêëïîôùûüç])-(?=[a-zA-Zàâäéèêëïîôùûüç])", " ", texte)
