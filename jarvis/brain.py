@@ -62,8 +62,9 @@ def gerer_applications(texte: str) -> str | None:
     for verbe in ["ouvre", "ouvrir", "lance", "lancer", "démarre", "demarre", "start"]:
         if verbe in t:
             app_name = t.split(verbe, 1)[1].strip()
-            # Nettoyage léger
+            # Nettoyage : articles + ponctuation
             app_name = re.sub(r"^(l'|le |la |les |un |une |du |des )", "", app_name)
+            app_name = re.sub(r"[^\w\sàâäéèêëïîôùûüç-]", "", app_name).strip()
             if app_name:
                 return open_app(app_name)
     return None
