@@ -1,0 +1,9 @@
+faster-whisper
+edge-tts
+ollama
+python-dotenv
+sounddevice
+numpy
+keyboard
+pygame
+ddgs
