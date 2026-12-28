@@ -3,6 +3,7 @@ import re
 from datetime import datetime
 from jarvis.search import recherche_web, a_besoin_internet
 from jarvis.utils import nettoyer_requete
+from jarvis.volume import get_volume, set_volume, change_volume, mute, unmute, toggle_mute, is_muted
 from config import (
     OLLAMA_MODEL,
     OLLAMA_TEMPERATURE,
@@ -11,8 +12,53 @@ from config import (
 )
 
 
+def gerer_volume(texte: str) -> str | None:
+    """Détecte et exécute les commandes de volume. Retourne un message ou None."""
+    t = texte.lower()
+
+    # Mute / unmute
+    if any(mot in t for mot in ["mute", "coupe le son", "silence", "tais-toi"]):
+        mute()
+        return "Son coupé."
+    if any(mot in t for mot in ["démute", "remets le son", "active le son", "unmute"]):
+        unmute()
+        return "Son réactivé."
+    if "toggle mute" in t or "inverse le son" in t:
+        etat = toggle_mute()
+        return "Son coupé." if etat else "Son réactivé."
+
+    # Volume à un pourcentage précis
+    match = re.search(r"volume.*?(\d{1,3})\s*%?", t)
+    if match:
+        percent = int(match.group(1))
+        set_volume(percent)
+        return f"Volume réglé à {percent} %."
+
+    # Monter / baisser
+    if any(mot in t for mot in ["monte le volume", "augmente le volume", "volume plus fort", "plus fort"]):
+        new = change_volume(10)
+        return f"Volume à {new} %."
+    if any(mot in t for mot in ["baisse le volume", "diminue le volume", "volume plus bas", "moins fort"]):
+        new = change_volume(-10)
+        return f"Volume à {new} %."
+
+    # Demander le volume actuel
+    if any(mot in t for mot in ["quel est le volume", "volume actuel", "niveau du volume"]):
+        vol = get_volume()
+        muted = " (coupé)" if is_muted() else ""
+        return f"Le volume est à {vol} %{muted}."
+
+    return None
+
+
 def repondre(texte: str) -> str:
-    """Génère une réponse via Ollama, avec recherche web si nécessaire."""
+    """Génère une réponse via Ollama, avec recherche web et commandes système si nécessaire."""
+    # Commandes de volume en priorité
+    reponse_volume = gerer_volume(texte)
+    if reponse_volume:
+        print(f"[Volume] {reponse_volume}")
+        return reponse_volume
+
     print("Réflexion en cours (Ollama)...")
 
     maintenant = datetime.now()
