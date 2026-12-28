@@ -1,5 +1,4 @@
 import os
-import subprocess
 from pathlib import Path
 
 
@@ -11,7 +10,7 @@ START_MENU_DIRS = [
 
 
 def find_shortcuts(query: str) -> list[Path]:
-    """Cherche les raccourcis .lnk dont le nom contient la requête (matching plus souple)."""
+    """Cherche les raccourcis .lnk dont le nom contient la requête."""
     query = query.lower().strip()
     matches = []
 
@@ -20,11 +19,10 @@ def find_shortcuts(query: str) -> list[Path]:
             continue
         for lnk in base.rglob("*.lnk"):
             name = lnk.stem.lower()
-            # Matching souple : le query est dans le nom, ou le nom commence par le query
-            if query in name or name.startswith(query):
+            if query in name:
                 matches.append(lnk)
 
-    # Trie pour privilégier les correspondances exactes ou au début
+    # Privilégie les correspondances qui commencent par la requête
     matches.sort(key=lambda p: (not p.stem.lower().startswith(query), len(p.stem)))
     return matches
 
@@ -48,22 +46,15 @@ def open_app(query: str) -> str:
 
     # Recherche dans les raccourcis
     matches = find_shortcuts(query)
-    if matches:
-        shortcut = matches[0]
-        try:
-            os.startfile(shortcut)
-            return f"J'ouvre {shortcut.stem}."
-        except Exception as e:
-            return f"Impossible d'ouvrir {shortcut.stem} : {e}"
+    if not matches:
+        return f"Je n'ai pas trouvé d'application correspondant à '{query}'."
 
-    # Tentative de lancement direct via la commande start (pour les apps Store / modernes)
+    shortcut = matches[0]
     try:
-        subprocess.Popen(f'start "" "{query}"', shell=True)
-        return f"J'essaie d'ouvrir {query}."
-    except Exception:
-        pass
-
-    return f"Je n'ai pas trouvé d'application correspondant à '{query}'."
+        os.startfile(shortcut)
+        return f"J'ouvre {shortcut.stem}."
+    except Exception as e:
+        return f"Impossible d'ouvrir {shortcut.stem} : {e}"
 
 
 def is_open_command(texte: str) -> bool:
