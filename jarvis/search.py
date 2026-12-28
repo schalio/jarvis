@@ -34,7 +34,8 @@ def recherche_web(query: str, max_results: int = SEARCH_MAX_RESULTS) -> str:
         print(f"[Recherche] Requête : {query}")
 
         # Pour les actualités générales, utilise Google Actualités RSS
-        if any(mot in query.lower() for mot in ["actualité", "actualites", "news", "dernières", "actu"]):
+        mots_actus = ["actualité", "actualites", "news", "dernières", "actu", "nouvelles", "nouvelle"]
+        if any(mot in query.lower() for mot in mots_actus):
             print("[Recherche] Mode Google Actualités (RSS)")
             resultat = recherche_actualites_google(max_results)
             if resultat:
@@ -68,7 +69,8 @@ def a_besoin_internet(texte: str) -> bool:
         "actualité", "news", "météo", "température", "cours", "prix",
         "qui est", "qu'est-ce que", "définition", "aujourd'hui",
         "maintenant", "récent", "dernier", "cherche", "recherche",
-        "internet", "web", "google", "demain", "hier"
+        "internet", "web", "google", "demain", "hier",
+        "nouvelles", "nouvelle"
     ]
     texte = texte.lower()
     return any(mot in texte for mot in mots_cles)
