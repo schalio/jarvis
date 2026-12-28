@@ -4,9 +4,21 @@ from jarvis.brain import repondre
 from jarvis.tts import speak
 
 
+def doit_quitter(texte: str) -> bool:
+    """Détecte si l'utilisateur demande d'arrêter Jarvis."""
+    t = texte.lower()
+    mots_cles = [
+        "arrête", "arrete", "arrête-toi", "arrete-toi",
+        "stop", "quitte", "quitter", "au revoir",
+        "ferme-toi", "ferme toi", "termine", "fin"
+    ]
+    return any(mot in t for mot in mots_cles)
+
+
 def main():
     print("\n=== Jarvis prêt ===")
     print("Maintiens la barre ESPACE pour parler, relâche pour envoyer.")
+    print("Dis 'arrête' ou 'au revoir' pour quitter.")
 
     while True:
         try:
@@ -21,6 +33,13 @@ def main():
                 continue
 
             print(f"\nTu as dit : {text}")
+
+            # Vérification de la commande d'arrêt
+            if doit_quitter(text):
+                print("Arrêt demandé.")
+                speak("Au revoir.")
+                break
+
             reply = repondre(text)
             print(f"Jarvis : {reply}\n")
             speak(reply)
