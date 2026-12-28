@@ -1,17 +1,24 @@
 from pycaw.pycaw import AudioUtilities
 
 
+def _get_volume_interface():
+    """Retourne l'interface EndpointVolume du périphérique par défaut."""
+    device = AudioUtilities.GetSpeakers()
+    return device.EndpointVolume
+
+
 def get_volume() -> int:
     """Retourne le volume actuel en pourcentage (0-100)."""
-    device = AudioUtilities.GetSpeakers()
-    return int(device.volume_percent)
+    volume = _get_volume_interface()
+    # GetMasterVolumeLevelScalar renvoie une valeur entre 0.0 et 1.0
+    return int(volume.GetMasterVolumeLevelScalar() * 100)
 
 
 def set_volume(percent: int):
     """Définit le volume en pourcentage (0-100)."""
     percent = max(0, min(100, percent))
-    device = AudioUtilities.GetSpeakers()
-    device.volume_percent = percent
+    volume = _get_volume_interface()
+    volume.SetMasterVolumeLevelScalar(percent / 100.0, None)
     return percent
 
 
@@ -23,23 +30,24 @@ def change_volume(delta: int):
 
 def mute():
     """Mute le son."""
-    device = AudioUtilities.GetSpeakers()
-    device.muted = True
+    volume = _get_volume_interface()
+    volume.SetMute(1, None)
 
 
 def unmute():
     """Démute le son."""
-    device = AudioUtilities.GetSpeakers()
-    device.muted = False
+    volume = _get_volume_interface()
+    volume.SetMute(0, None)
 
 
 def toggle_mute():
     """Inverse l'état mute."""
-    device = AudioUtilities.GetSpeakers()
-    device.muted = not device.muted
-    return device.muted
+    volume = _get_volume_interface()
+    current = volume.GetMute()
+    volume.SetMute(0 if current else 1, None)
+    return not bool(current)
 
 
 def is_muted() -> bool:
-    device = AudioUtilities.GetSpeakers()
-    return bool(device.muted)
+    volume = _get_volume_interface()
+    return bool(volume.GetMute())
