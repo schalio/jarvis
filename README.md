@@ -7,20 +7,17 @@ Assistant vocal personnel pour Windows 11.
 - Reconnaissance vocale (faster-whisper)
 - Cerveau local (Ollama)
 - Synthèse vocale (edge-tts)
-- Recherche internet (DuckDuckGo)
+- Recherche internet + actualités (Google Actualités)
 - Contrôle du volume Windows
-- Ouverture d'applications (menu Démarrer + Microsoft Store)
-- Écoute continue (détection de voix)
+- Ouverture d'applications
+- Écoute continue avec mot d'activation ("Jarvis")
 - Arrêt vocal
 
 ## Installation
 
 ```bash
-# Créer un environnement Python 3.12
 py -3.12 -m venv venv
 venv\Scripts\activate
-
-# Installer les dépendances
 pip install -r requirements.txt
 ```
 
@@ -30,23 +27,20 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Jarvis écoute en continu. Parle quand tu veux.
+Dis **"Jarvis"** suivi de ta demande.
 
 ## Commandes utiles
 
 ### Volume
-- "Monte le volume" / "Baisse le volume"
-- "Volume à 50 %"
-- "Mute" / "Coupe le son"
+- "Jarvis, monte le volume"
+- "Jarvis, volume à 40 %"
 
 ### Applications
-- "Ouvre Chrome"
-- "Lance Deezer"
-- "Ouvre l'explorateur"
+- "Jarvis, ouvre Chrome"
+- "Jarvis, lance Deezer"
+
+### Actualités
+- "Jarvis, quelles sont les dernières actualités ?"
 
 ### Arrêt
-- "Arrête" / "Au revoir" / "Quitte"
-
-## Configuration
-
-Modifie `config.py` et les seuils dans `jarvis/audio.py` si besoin.
+- "Jarvis, arrête" / "Jarvis, au revoir"
