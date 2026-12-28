@@ -13,7 +13,7 @@ except locale.Error:
     try:
         locale.setlocale(locale.LC_TIME, "French_France.1252")  # Windows
     except locale.Error:
-        pass  # on garde l'anglais si ça échoue
+        pass
 
 # Scope en lecture seule
 SCOPES = ["https://www.googleapis.com/auth/calendar.readonly"]
@@ -52,9 +52,12 @@ def get_events(days: int = 1) -> str:
     try:
         service = get_calendar_service()
 
-        now = datetime.datetime.utcnow()
-        time_min = now.isoformat() + "Z"
-        time_max = (now + datetime.timedelta(days=days)).isoformat() + "Z"
+        now = datetime.datetime.now()
+        today = now.date()
+        tomorrow = today + datetime.timedelta(days=1)
+
+        time_min = datetime.datetime.utcnow().isoformat() + "Z"
+        time_max = (datetime.datetime.utcnow() + datetime.timedelta(days=days)).isoformat() + "Z"
 
         events_result = service.events().list(
             calendarId="primary",
@@ -73,20 +76,28 @@ def get_events(days: int = 1) -> str:
             else:
                 return f"Tu n'as rien de prévu dans les {days} prochains jours."
 
-        resume = ""
+        lignes = []
         for event in events:
             start = event["start"].get("dateTime", event["start"].get("date"))
             summary = event.get("summary", "(sans titre)")
 
             try:
                 dt = datetime.datetime.fromisoformat(start.replace("Z", "+00:00"))
+                event_date = dt.date()
                 heure = dt.strftime("%H:%M")
-                jour = dt.strftime("%A %d %B")
-                resume += f"- {jour} à {heure} : {summary}\n"
-            except Exception:
-                resume += f"- {summary}\n"
 
-        return resume.strip()
+                if event_date == today:
+                    quand = "Aujourd'hui"
+                elif event_date == tomorrow:
+                    quand = "Demain"
+                else:
+                    quand = dt.strftime("%A %d %B")
+
+                lignes.append(f"{quand} à {heure} : {summary}")
+            except Exception:
+                lignes.append(summary)
+
+        return ". ".join(lignes) + "."
 
     except Exception as e:
         return f"Erreur lors de la lecture du calendrier : {e}"
