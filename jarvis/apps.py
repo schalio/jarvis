@@ -1,8 +1,9 @@
 import os
+import subprocess
 from pathlib import Path
 
 
-# Dossiers du menu Démarrer
+# Dossiers du menu Démarrer (applications classiques)
 START_MENU_DIRS = [
     Path(os.environ.get("PROGRAMDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs",
     Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs",
@@ -22,9 +23,24 @@ def find_shortcuts(query: str) -> list[Path]:
             if query in name:
                 matches.append(lnk)
 
-    # Privilégie les correspondances qui commencent par la requête
     matches.sort(key=lambda p: (not p.stem.lower().startswith(query), len(p.stem)))
     return matches
+
+
+def find_store_app(query: str) -> str | None:
+    """Cherche une application du Microsoft Store via PowerShell et retourne son AppID."""
+    try:
+        ps_command = f'Get-StartApps | Where-Object {{ $_.Name -like "*{query}*" }} | Select-Object -First 1 -ExpandProperty AppID'
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps_command],
+            capture_output=True,
+            text=True,
+            timeout=10
+        )
+        app_id = result.stdout.strip()
+        return app_id if app_id else None
+    except Exception:
+        return None
 
 
 def open_app(query: str) -> str:
@@ -44,17 +60,26 @@ def open_app(query: str) -> str:
         os.startfile("notepad")
         return "Bloc-notes ouvert."
 
-    # Recherche dans les raccourcis
+    # 1. Recherche dans les raccourcis classiques
     matches = find_shortcuts(query)
-    if not matches:
-        return f"Je n'ai pas trouvé d'application correspondant à '{query}'."
+    if matches:
+        shortcut = matches[0]
+        try:
+            os.startfile(shortcut)
+            return f"J'ouvre {shortcut.stem}."
+        except Exception as e:
+            return f"Impossible d'ouvrir {shortcut.stem} : {e}"
 
-    shortcut = matches[0]
-    try:
-        os.startfile(shortcut)
-        return f"J'ouvre {shortcut.stem}."
-    except Exception as e:
-        return f"Impossible d'ouvrir {shortcut.stem} : {e}"
+    # 2. Recherche dans les applications du Microsoft Store
+    app_id = find_store_app(query)
+    if app_id:
+        try:
+            subprocess.Popen(f'explorer shell:AppsFolder\\{app_id}', shell=True)
+            return f"J'ouvre l'application {query}."
+        except Exception as e:
+            return f"Impossible d'ouvrir l'application : {e}"
+
+    return f"Je n'ai pas trouvé d'application correspondant à '{query}'."
 
 
 def is_open_command(texte: str) -> bool:
