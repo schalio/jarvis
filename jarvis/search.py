@@ -7,7 +7,12 @@ def recherche_web(query: str, max_results: int = SEARCH_MAX_RESULTS) -> str:
     try:
         print(f"[Recherche] Requête : {query}")
         with DDGS() as ddgs:
-            results = list(ddgs.text(query, max_results=max_results))
+            # Utilise la recherche d'actualités si la requête parle de news
+            if any(mot in query.lower() for mot in ["actualité", "actualites", "news", "dernières"]):
+                results = list(ddgs.news(query, max_results=max_results))
+                print("[Recherche] Mode actualités")
+            else:
+                results = list(ddgs.text(query, max_results=max_results))
 
         print(f"[Recherche] {len(results)} résultats trouvés")
 
@@ -17,8 +22,12 @@ def recherche_web(query: str, max_results: int = SEARCH_MAX_RESULTS) -> str:
         resume = ""
         for i, r in enumerate(results, 1):
             titre = r.get("title", "")
-            corps = r.get("body", "")
-            resume += f"{i}. {titre}\n{corps}\n\n"
+            corps = r.get("body") or r.get("excerpt") or ""
+            source = r.get("source", "")
+            resume += f"{i}. {titre}"
+            if source:
+                resume += f" ({source})"
+            resume += f"\n{corps}\n\n"
             print(f"  → {titre[:80]}")
 
         return resume.strip()
