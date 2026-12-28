@@ -10,7 +10,8 @@ def recherche_actualites_google(max_results: int = 5) -> str:
         feed = feedparser.parse(url)
 
         if not feed.entries:
-            return "Aucune actualité trouvée."
+            print("[Actualités] Flux RSS vide")
+            return ""
 
         resume = ""
         for i, entry in enumerate(feed.entries[:max_results], 1):
@@ -40,8 +41,10 @@ def recherche_web(query: str, max_results: int = SEARCH_MAX_RESULTS) -> str:
             resultat = recherche_actualites_google(max_results)
             if resultat:
                 return resultat
+            else:
+                print("[Recherche] RSS vide, bascule sur recherche classique")
 
-        # Sinon recherche classique DuckDuckGo
+        # Recherche classique DuckDuckGo (ou fallback)
         with DDGS() as ddgs:
             results = list(ddgs.text(query, max_results=max_results))
 
