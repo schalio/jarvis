@@ -78,22 +78,34 @@ def get_events(days: int = 1) -> str:
 
         lignes = []
         for event in events:
-            start = event["start"].get("dateTime", event["start"].get("date"))
+            start_raw = event["start"].get("dateTime", event["start"].get("date"))
+            end_raw = event["end"].get("dateTime", event["end"].get("date"))
             summary = event.get("summary", "(sans titre)")
 
             try:
-                dt = datetime.datetime.fromisoformat(start.replace("Z", "+00:00"))
-                event_date = dt.date()
-                heure = dt.strftime("%H:%M")
+                start_dt = datetime.datetime.fromisoformat(start_raw.replace("Z", "+00:00"))
+                end_dt = datetime.datetime.fromisoformat(end_raw.replace("Z", "+00:00"))
 
-                if event_date == today:
+                start_date = start_dt.date()
+                end_date = end_dt.date()
+                heure = start_dt.strftime("%H:%M")
+
+                # Événement sur plusieurs jours
+                if (end_date - start_date).days > 1 or (end_date > today and start_date < today):
+                    debut = start_dt.strftime("%d %B")
+                    lignes.append(f"{summary}, en cours depuis le {debut}")
+                    continue
+
+                # Événement normal
+                if start_date == today:
                     quand = "Aujourd'hui"
-                elif event_date == tomorrow:
+                elif start_date == tomorrow:
                     quand = "Demain"
                 else:
-                    quand = dt.strftime("%A %d %B")
+                    quand = start_dt.strftime("%A %d %B")
 
-                lignes.append(f"{quand} à {heure} : {summary}")
+                lignes.append(f"{quand} à {heure}, {summary}")
+
             except Exception:
                 lignes.append(summary)
 
