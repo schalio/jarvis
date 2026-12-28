@@ -1,0 +1,58 @@
+import re
+
+def nettoyer_pour_voix(texte: str) -> str:
+    """Transforme les formules mathématiques et symboles en texte parlable."""
+    if not texte:
+        return ""
+
+    # Supprime les dollars
+    texte = texte.replace("$", "")
+
+    # Tirets dans les mots composés uniquement (après-midi → après midi)
+    texte = re.sub(r"(?<=[a-zA-Zàâäéèêëïîôùûüç])-(?=[a-zA-Zàâäéèêëïîôùûüç])", " ", texte)
+
+    # Puissances
+    texte = texte.replace("²", " au carré")
+    texte = texte.replace("³", " au cube")
+    texte = re.sub(r"(\w)\^2", r"\1 au carré", texte)
+    texte = re.sub(r"(\w)\^3", r"\1 au cube", texte)
+    texte = re.sub(r"(\d+)\^(\d+)", r"\1 à la puissance \2", texte)
+
+    # Racine carrée
+    texte = texte.replace("√", "racine carrée de ")
+    texte = re.sub(r"racine carrée de \(", "racine carrée de ", texte)
+
+    # Symboles mathématiques
+    texte = texte.replace("≈", " environ ")
+    texte = texte.replace("=", " égale ")
+    texte = texte.replace("+", " plus ")
+    texte = texte.replace("-", " moins ")
+    texte = texte.replace("*", " fois ")
+    texte = texte.replace("/", " divisé par ")
+    texte = texte.replace("(", "")
+    texte = texte.replace(")", "")
+
+    # Nettoyage final
+    texte = re.sub(r"\s+", " ", texte).strip()
+    return texte
+
+
+def nettoyer_requete(texte: str) -> str:
+    """Nettoie une requête utilisateur pour la recherche web."""
+    texte = texte.lower()
+
+    a_supprimer = [
+        "jarvis", "jarvis,", "hey jarvis", "ok jarvis",
+        "donne-moi", "donne moi", "dis-moi", "dis moi",
+        "quel est", "quelle est", "quels sont", "quelles sont",
+        "c'est quoi", "qu'est-ce que", "qu'est ce que",
+        "peux-tu", "peux tu", "pourrais-tu", "pourrais tu",
+        "s'il te plaît", "s'il vous plaît", "stp", "svp"
+    ]
+
+    for mot in a_supprimer:
+        texte = texte.replace(mot, "")
+
+    texte = re.sub(r"[^\w\sàâäéèêëïîôùûüç-]", " ", texte)
+    texte = re.sub(r"\s+", " ", texte).strip()
+    return texte
