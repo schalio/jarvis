@@ -5,6 +5,12 @@ def nettoyer_pour_voix(texte: str) -> str:
     if not texte:
         return ""
 
+    # Supprime le markdown
+    texte = texte.replace("**", "")
+    texte = texte.replace("__", "")
+    texte = texte.replace("*", "")
+    texte = texte.replace("`", "")
+
     # Supprime les dollars
     texte = texte.replace("$", "")
 
@@ -30,7 +36,6 @@ def nettoyer_pour_voix(texte: str) -> str:
     texte = texte.replace("=", " égale ")
     texte = texte.replace("+", " plus ")
     texte = texte.replace("-", " moins ")
-    texte = texte.replace("*", " fois ")
     texte = texte.replace("/", " divisé par ")
     texte = texte.replace("(", "")
     texte = texte.replace(")", "")
