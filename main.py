@@ -1,13 +1,8 @@
+from jarvis.wakeword import wait_for_wakeword
 from jarvis.audio import record_continuous
 from jarvis.stt import transcribe
 from jarvis.brain import repondre
 from jarvis.tts import speak
-
-
-def contient_mot_activation(texte: str) -> bool:
-    """Vérifie si le texte contient le mot d'activation."""
-    t = texte.lower()
-    return any(mot in t for mot in ["jarvis", "hey jarvis", "ok jarvis"])
 
 
 def doit_quitter(texte: str) -> bool:
@@ -22,24 +17,27 @@ def doit_quitter(texte: str) -> bool:
 
 
 def main():
-    print("\n=== Jarvis prêt (écoute continue) ===")
-    print("Dis 'Jarvis' suivi de ta demande.")
-    print("Exemple : 'Jarvis, quelle heure est-il ?'")
-    print("Dis 'arrête' ou 'au revoir' pour quitter.")
+    print("\n=== Jarvis prêt ===")
+    print("Dis 'Hey Jarvis' pour m'activer, puis ta demande.")
+    print("Exemple : 'Hey Jarvis, quelle heure est-il ?'")
+    print("Dis 'Hey Jarvis, au revoir' pour quitter.")
 
     while True:
         try:
+            # 1. Attend le wake word
+            if not wait_for_wakeword():
+                continue
+
+            # 2. Enregistre la commande qui suit
+            print("Je t'écoute...")
             audio = record_continuous()
             if audio is None or len(audio) < 8000:
+                print("Trop court, réessaie.")
                 continue
 
             text = transcribe(audio)
             if not text:
-                continue
-
-            # Ignore si le mot d'activation n'est pas présent
-            if not contient_mot_activation(text):
-                print(f"(ignoré) {text}")
+                print("Rien compris.")
                 continue
 
             print(f"\nTu as dit : {text}")
