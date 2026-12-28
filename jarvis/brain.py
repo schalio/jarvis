@@ -107,7 +107,8 @@ def repondre(texte: str) -> str:
                     f"Tu es Jarvis, un assistant personnel utile et concis. "
                     f"Nous sommes le {date_str} et il est {heure_str}. "
                     f"Réponds directement en français, en 1 à 3 phrases maximum. "
-                    f"Si des informations récentes te sont fournies, utilise-les obligatoirement. "
+                    f"Si des informations récentes te sont fournies, résume leur contenu concret "
+                    f"(ne cite pas seulement les sources). "
                     f"Ne dis jamais que tu n’as pas accès aux informations en temps réel."
                 )
             }
