@@ -1,0 +1,95 @@
+import os
+import datetime
+from google.auth.transport.requests import Request
+from google.oauth2.credentials import Credentials
+from google_auth_oauthlib.flow import InstalledAppFlow
+from googleapiclient.discovery import build
+
+# Scope en lecture seule
+SCOPES = ["https://www.googleapis.com/auth/calendar.readonly"]
+
+TOKEN_PATH = "token_calendar.json"
+CREDENTIALS_PATH = "credentials.json"
+
+
+def get_calendar_service():
+    """Authentifie et retourne le service Google Calendar."""
+    creds = None
+
+    if os.path.exists(TOKEN_PATH):
+        creds = Credentials.from_authorized_user_file(TOKEN_PATH, SCOPES)
+
+    if not creds or not creds.valid:
+        if creds and creds.expired and creds.refresh_token:
+            creds.refresh(Request())
+        else:
+            if not os.path.exists(CREDENTIALS_PATH):
+                raise FileNotFoundError(
+                    "Fichier credentials.json manquant. "
+                    "Suis les instructions pour le créer sur Google Cloud Console."
+                )
+            flow = InstalledAppFlow.from_client_secrets_file(CREDENTIALS_PATH, SCOPES)
+            creds = flow.run_local_server(port=0)
+
+        with open(TOKEN_PATH, "w") as token:
+            token.write(creds.to_json())
+
+    return build("calendar", "v3", credentials=creds)
+
+
+def get_events(days: int = 1) -> str:
+    """Récupère les événements des prochains jours."""
+    try:
+        service = get_calendar_service()
+
+        now = datetime.datetime.utcnow()
+        time_min = now.isoformat() + "Z"
+        time_max = (now + datetime.timedelta(days=days)).isoformat() + "Z"
+
+        events_result = service.events().list(
+            calendarId="primary",
+            timeMin=time_min,
+            timeMax=time_max,
+            maxResults=10,
+            singleEvents=True,
+            orderBy="startTime"
+        ).execute()
+
+        events = events_result.get("items", [])
+
+        if not events:
+            if days == 1:
+                return "Tu n'as rien de prévu aujourd'hui."
+            else:
+                return f"Tu n'as rien de prévu dans les {days} prochains jours."
+
+        resume = ""
+        for event in events:
+            start = event["start"].get("dateTime", event["start"].get("date"))
+            summary = event.get("summary", "(sans titre)")
+
+            # Formatage simple de l'heure
+            try:
+                dt = datetime.datetime.fromisoformat(start.replace("Z", "+00:00"))
+                heure = dt.strftime("%H:%M")
+                jour = dt.strftime("%A %d %B")
+                resume += f"- {jour} à {heure} : {summary}\n"
+            except Exception:
+                resume += f"- {summary}\n"
+
+        return resume.strip()
+
+    except Exception as e:
+        return f"Erreur lors de la lecture du calendrier : {e}"
+
+
+def is_calendar_command(texte: str) -> bool:
+    """Détecte si la phrase concerne le calendrier."""
+    t = texte.lower()
+    mots = [
+        "calendrier", "agenda", "rendez-vous", "rdv",
+        "aujourd'hui", "demain", "cette semaine",
+        "qu'est-ce que j'ai", "qu'est ce que j'ai",
+        "mes rendez-vous", "mon agenda"
+    ]
+    return any(mot in t for mot in mots)
