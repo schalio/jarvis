@@ -15,7 +15,7 @@ TTS_VOICE = "fr-FR-HenriNeural"
 # LLM (Ollama)
 OLLAMA_MODEL = "huihui_ai/qwen3-abliterated"
 OLLAMA_TEMPERATURE = 0.5
-OLLAMA_NUM_PREDICT = 400
+OLLAMA_NUM_PREDICT = 600
 OLLAMA_NUM_CTX = 4096
 
 # Recherche web
