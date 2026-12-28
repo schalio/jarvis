@@ -9,6 +9,7 @@ Assistant vocal personnel pour Windows 11.
 - Synthèse vocale (edge-tts)
 - Recherche internet (DuckDuckGo)
 - Contrôle du volume Windows
+- Ouverture d'applications (menu Démarrer)
 - Activation par touche (ESPACE)
 - Arrêt vocal
 
@@ -38,6 +39,12 @@ Maintiens la touche **ESPACE** pour parler.
 - "Volume à 50 %"
 - "Mute" / "Coupe le son"
 - "Quel est le volume ?"
+
+### Applications
+- "Ouvre Chrome"
+- "Lance Spotify"
+- "Ouvre l'explorateur"
+- "Démarre la calculatrice"
 
 ### Arrêt
 - "Arrête" / "Stop" / "Au revoir" / "Quitte"
