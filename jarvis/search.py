@@ -1,0 +1,39 @@
+from ddgs import DDGS
+from config import SEARCH_MAX_RESULTS
+
+
+def recherche_web(query: str, max_results: int = SEARCH_MAX_RESULTS) -> str:
+    """Effectue une recherche DuckDuckGo et renvoie un résumé textuel."""
+    try:
+        print(f"[Recherche] Requête : {query}")
+        with DDGS() as ddgs:
+            results = list(ddgs.text(query, max_results=max_results))
+
+        print(f"[Recherche] {len(results)} résultats trouvés")
+
+        if not results:
+            return "Aucun résultat trouvé."
+
+        resume = ""
+        for i, r in enumerate(results, 1):
+            titre = r.get("title", "")
+            corps = r.get("body", "")
+            resume += f"{i}. {titre}\n{corps}\n\n"
+            print(f"  → {titre[:80]}")
+
+        return resume.strip()
+    except Exception as e:
+        print(f"[Recherche] Erreur : {e}")
+        return f"Erreur de recherche : {e}"
+
+
+def a_besoin_internet(texte: str) -> bool:
+    """Détecte si la question nécessite une recherche web."""
+    mots_cles = [
+        "actualité", "news", "météo", "température", "cours", "prix",
+        "qui est", "qu'est-ce que", "définition", "aujourd'hui",
+        "maintenant", "récent", "dernier", "cherche", "recherche",
+        "internet", "web", "google", "demain", "hier"
+    ]
+    texte = texte.lower()
+    return any(mot in texte for mot in mots_cles)
