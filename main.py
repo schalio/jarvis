@@ -22,6 +22,8 @@ def main():
     print("Exemple : 'Hey Jarvis, quelle heure est-il ?'")
     print("Dis 'Hey Jarvis, au revoir' pour quitter.")
 
+    premiere_reponse = True
+
     while True:
         try:
             # 1. Attend le wake word
@@ -43,10 +45,16 @@ def main():
 
             if doit_quitter(text):
                 print("Arrêt demandé.")
-                speak("Au revoir.")
+                speak("Au revoir Monsieur.")
                 break
 
             reply = repondre(text)
+
+            # Ajoute "Bonjour Monsieur" uniquement à la première réponse
+            if premiere_reponse:
+                reply = "Bonjour Monsieur. " + reply
+                premiere_reponse = False
+
             print(f"Jarvis : {reply}\n")
             speak(reply)
 
