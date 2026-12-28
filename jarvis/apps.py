@@ -29,18 +29,27 @@ def find_shortcuts(query: str) -> list[Path]:
 
 def find_store_app(query: str) -> str | None:
     """Cherche une application du Microsoft Store via PowerShell et retourne son AppID."""
-    try:
-        ps_command = f'Get-StartApps | Where-Object {{ $_.Name -like "*{query}*" }} | Select-Object -First 1 -ExpandProperty AppID'
-        result = subprocess.run(
-            ["powershell", "-NoProfile", "-Command", ps_command],
-            capture_output=True,
-            text=True,
-            timeout=10
-        )
-        app_id = result.stdout.strip()
-        return app_id if app_id else None
-    except Exception:
-        return None
+    queries_to_try = [query]
+    # Essaie aussi avec chaque mot si la requête est composée
+    words = query.split()
+    if len(words) > 1:
+        queries_to_try.extend(words)
+
+    for q in queries_to_try:
+        try:
+            ps_command = f'Get-StartApps | Where-Object {{ $_.Name -like "*{q}*" }} | Select-Object -First 1 -ExpandProperty AppID'
+            result = subprocess.run(
+                ["powershell", "-NoProfile", "-Command", ps_command],
+                capture_output=True,
+                text=True,
+                timeout=8
+            )
+            app_id = result.stdout.strip()
+            if app_id:
+                return app_id
+        except Exception:
+            continue
+    return None
 
 
 def open_app(query: str) -> str:
