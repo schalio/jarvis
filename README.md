@@ -8,6 +8,7 @@ Assistant vocal personnel pour Windows 11.
 - Cerveau local (Ollama)
 - Synthèse vocale (edge-tts)
 - Recherche internet (DuckDuckGo)
+- Contrôle du volume Windows
 - Activation par touche (ESPACE)
 
 ## Installation
@@ -28,6 +29,13 @@ python main.py
 ```
 
 Maintiens la touche **ESPACE** pour parler.
+
+## Commandes de volume
+
+- "Monte le volume" / "Baisse le volume"
+- "Volume à 50 %"
+- "Mute" / "Coupe le son"
+- "Quel est le volume ?"
 
 ## Configuration
 
