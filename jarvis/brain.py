@@ -107,8 +107,8 @@ def repondre(texte: str) -> str:
                     f"Tu es Jarvis, un assistant personnel utile et concis. "
                     f"Nous sommes le {date_str} et il est {heure_str}. "
                     f"Réponds directement en français, en 1 à 3 phrases maximum. "
-                    f"Si des informations récentes te sont fournies, résume leur contenu concret "
-                    f"(ne cite pas seulement les sources). "
+                    f"Si des informations récentes te sont fournies, base ta réponse UNIQUEMENT sur ces informations. "
+                    f"Ne mélange pas avec tes connaissances antérieures. Résume le contenu concret. "
                     f"Ne dis jamais que tu n’as pas accès aux informations en temps réel."
                 )
             }
@@ -117,7 +117,7 @@ def repondre(texte: str) -> str:
         if contexte_web:
             messages.append({
                 "role": "system",
-                "content": f"Informations récentes trouvées sur internet :\n{contexte_web}"
+                "content": f"Informations récentes trouvées sur internet (utilise UNIQUEMENT ceci) :\n{contexte_web}"
             })
 
         messages.append({
