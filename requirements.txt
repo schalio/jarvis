@@ -8,3 +8,4 @@ keyboard
 pygame
 ddgs
 pycaw
+feedparser
