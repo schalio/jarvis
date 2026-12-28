@@ -3,6 +3,7 @@ from jarvis.audio import record_command
 from jarvis.stt import transcribe
 from jarvis.brain import repondre
 from jarvis.tts import speak
+from jarvis.hud import start_hud, set_status
 
 
 def doit_quitter(texte: str) -> bool:
@@ -22,47 +23,58 @@ def main():
     print("Exemple : 'Hey Jarvis, quelle heure est-il ?'")
     print("Dis 'Hey Jarvis, au revoir' pour quitter.")
 
+    # Lance le HUD
+    start_hud()
+    set_status("En écoute...")
+
     premiere_reponse = True
 
     while True:
         try:
             # 1. Attend le wake word
+            set_status("En écoute...")
             if not wait_for_wakeword():
                 continue
 
             # 2. Enregistre la commande qui suit
+            set_status("Je t'écoute...")
             audio = record_command()
             if audio is None or len(audio) < 8000:
-                print("Trop court, réessaie.")
+                set_status("Trop court")
                 continue
 
+            set_status("Transcription...")
             text = transcribe(audio)
             if not text:
-                print("Rien compris.")
+                set_status("Rien compris")
                 continue
 
             print(f"\nTu as dit : {text}")
 
             if doit_quitter(text):
                 print("Arrêt demandé.")
+                set_status("Au revoir")
                 speak("Au revoir Monsieur.")
                 break
 
+            set_status("Réflexion...")
             reply = repondre(text)
 
-            # Ajoute "Bonjour Monsieur" uniquement à la première réponse
             if premiere_reponse:
                 reply = "Bonjour Monsieur. " + reply
                 premiere_reponse = False
 
             print(f"Jarvis : {reply}\n")
+            set_status("Réponse...")
             speak(reply)
+            set_status("En écoute...")
 
         except KeyboardInterrupt:
             print("\nArrêt.")
             break
         except Exception as e:
             print(f"Erreur : {e}")
+            set_status("Erreur")
 
 
 if __name__ == "__main__":
