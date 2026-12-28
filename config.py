@@ -1,0 +1,22 @@
+# Configuration de Jarvis
+
+# Audio
+MICROPHONE_DEVICE = 1          # Index du micro (voir sounddevice.query_devices())
+SAMPLE_RATE = 16000
+
+# Speech-to-Text
+WHISPER_MODEL = "medium"
+WHISPER_DEVICE = "cpu"         # "cuda" si CUDA est correctement installé
+WHISPER_COMPUTE_TYPE = "int8"
+
+# Text-to-Speech
+TTS_VOICE = "fr-FR-HenriNeural"
+
+# LLM (Ollama)
+OLLAMA_MODEL = "huihui_ai/qwen3-abliterated"
+OLLAMA_TEMPERATURE = 0.5
+OLLAMA_NUM_PREDICT = 400
+OLLAMA_NUM_CTX = 4096
+
+# Recherche web
+SEARCH_MAX_RESULTS = 5
