@@ -4,7 +4,7 @@ Interface graphique (HUD) de Jarvis.
 Affiche une petite fenêtre always-on-top avec :
 - Heure actuelle
 - Statut de Jarvis
-- Prochain événement du calendrier
+- Prochain événement du calendrier (sur 2 lignes)
 - Volume système
 - Animations (cercles pulsants + arcs tournants)
 - Possibilité de déplacer la fenêtre à la souris
@@ -64,7 +64,7 @@ def run_hud():
     try:
         pygame.init()
 
-        width, height = 440, 340
+        width, height = 440, 360
         screen = pygame.display.set_mode((width, height), pygame.NOFRAME)
         pygame.display.set_caption("Jarvis HUD")
 
@@ -142,15 +142,27 @@ def run_hud():
             label = font_small.render("JARVIS", True, cyan)
             screen.blit(label, (width // 2 - label.get_width() // 2, 25))
 
-            # Prochain événement (bas gauche, largeur fixe)
-            event_display = _truncate(next_event, font_tiny, 250)
-            event_surf = font_tiny.render(event_display, True, cyan_dim)
-            screen.blit(event_surf, (15, height - 28))
+            # Prochain événement sur 2 lignes
+            if ", " in next_event:
+                when_part, title_part = next_event.split(", ", 1)
+            else:
+                when_part = next_event
+                title_part = ""
+
+            when_display = _truncate(when_part, font_tiny, 280)
+            title_display = _truncate(title_part, font_tiny, 280) if title_part else ""
+
+            when_surf = font_tiny.render(when_display, True, cyan_dim)
+            screen.blit(when_surf, (15, height - 48))
+
+            if title_display:
+                title_surf = font_tiny.render(title_display, True, cyan)
+                screen.blit(title_surf, (15, height - 30))
 
             # Volume (bas droite)
             vol_text = f"Vol {volume_level}%"
             vol_surf = font_tiny.render(vol_text, True, cyan)
-            screen.blit(vol_surf, (width - vol_surf.get_width() - 15, height - 28))
+            screen.blit(vol_surf, (width - vol_surf.get_width() - 15, height - 30))
 
             pygame.display.flip()
             clock.tick(60)
