@@ -4,19 +4,19 @@ Cerveau de Jarvis.
 Gère le routage des commandes :
 - Contrôle du volume système
 - Ouverture d'applications
-- Lecture du calendrier Google
+- Lecture et création d'événements dans le calendrier Google
 - Recherche web / actualités
 - Réponse via le LLM local (Ollama)
 """
 
 import ollama
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from jarvis.search import recherche_web, a_besoin_internet
 from jarvis.utils import nettoyer_requete
 from jarvis.volume import get_volume, set_volume, change_volume, mute, unmute, toggle_mute, is_muted
 from jarvis.apps import open_app, is_open_command
-from jarvis.calendar_google import get_events, is_calendar_command
+from jarvis.calendar_google import get_events, is_calendar_command, is_create_event_command, create_event
 from config import (
     OLLAMA_MODEL,
     OLLAMA_TEMPERATURE,
@@ -94,7 +94,7 @@ def gerer_applications(texte: str) -> str | None:
 
 def gerer_calendrier(texte: str) -> str | None:
     """
-    Détecte et exécute les commandes de calendrier.
+    Détecte et exécute les commandes de calendrier (lecture).
 
     Args:
         texte: Phrase de l'utilisateur.
@@ -116,6 +116,60 @@ def gerer_calendrier(texte: str) -> str | None:
         return get_events(days=7)
     else:
         return get_events(days=1)
+
+
+def gerer_creation_evenement(texte: str) -> str | None:
+    """
+    Détecte et crée un événement dans le calendrier.
+
+    Supporte des phrases simples du type :
+    - "Ajoute un rendez-vous demain à 15h avec Paul"
+    - "Crée un rappel vendredi à 10h pour appeler le médecin"
+
+    Args:
+        texte: Phrase de l'utilisateur.
+
+    Returns:
+        Message de confirmation ou None.
+    """
+    if not is_create_event_command(texte):
+        return None
+
+    t = texte.lower()
+
+    # Extraction simple de l'heure
+    heure_match = re.search(r"(\d{1,2})\s*h(?:eures?)?(?:\s*(\d{2}))?", t)
+    if not heure_match:
+        return "Je n'ai pas compris l'heure. Précise par exemple 'demain à 15h'."
+
+    heure = int(heure_match.group(1))
+    minutes = int(heure_match.group(2) or 0)
+
+    # Date
+    now = datetime.now()
+    if "demain" in t:
+        date = now + timedelta(days=1)
+    elif "aujourd'hui" in t:
+        date = now
+    else:
+        # Par défaut demain si pas précisé
+        date = now + timedelta(days=1)
+
+    start_dt = date.replace(hour=heure, minute=minutes, second=0, microsecond=0)
+
+    # Titre : on prend ce qui reste après le verbe
+    summary = "Rendez-vous"
+    for verbe in ["ajoute", "ajouter", "crée", "creer", "créer", "planifie", "planifier", "rappelle-moi", "rappelle moi"]:
+        if verbe in t:
+            reste = t.split(verbe, 1)[1]
+            # Nettoyage basique
+            reste = re.sub(r"(un |une |le |la |les |rendez-vous|rdv|événement|evenement|rappel|demain|aujourd'hui|à \d+h.*)", "", reste)
+            reste = reste.strip(" ,.")
+            if reste:
+                summary = reste.capitalize()
+            break
+
+    return create_event(summary, start_dt)
 
 
 def repondre(texte: str) -> str:
@@ -145,7 +199,13 @@ def repondre(texte: str) -> str:
         print(f"[Apps] {reponse_app}")
         return reponse_app
 
-    # Commandes de calendrier
+    # Création d'événement
+    reponse_create = gerer_creation_evenement(texte)
+    if reponse_create:
+        print(f"[Calendrier] {reponse_create}")
+        return reponse_create
+
+    # Lecture du calendrier
     reponse_cal = gerer_calendrier(texte)
     if reponse_cal:
         print(f"[Calendrier] {reponse_cal}")
