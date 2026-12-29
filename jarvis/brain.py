@@ -140,7 +140,7 @@ def gerer_creation_evenement(texte: str) -> str | None:
     Supporte des phrases comme :
     - "Ajoute un rendez-vous demain à 15h avec Paul"
     - "Crée un rappel vendredi à 10h30 pour appeler le médecin"
-    - "Planifie un événement lundi à 9h réunion équipe"
+    - "Planifiez une réunion lundi à 9h équipe"
 
     Args:
         texte: Phrase de l'utilisateur.
@@ -170,39 +170,40 @@ def gerer_creation_evenement(texte: str) -> str | None:
     elif "aujourd'hui" in t or "ce soir" in t:
         date = now
     else:
-        # Recherche d'un jour de la semaine
         for nom_jour, num_jour in JOURS.items():
             if nom_jour in t:
                 date = _prochain_jour(num_jour)
                 break
 
     if date is None:
-        # Par défaut : demain
         date = now + timedelta(days=1)
 
     start_dt = date.replace(hour=heure, minute=minutes, second=0, microsecond=0)
 
-    # Si l'heure est déjà passée aujourd'hui, on passe au lendemain
     if start_dt < now and "aujourd'hui" not in t:
         start_dt += timedelta(days=1)
 
-    # Extraction du titre
+    # Extraction du titre (plus intelligente)
     summary = "Rendez-vous"
-    for verbe in ["ajoute", "ajouter", "crée", "creer", "créer", "planifie", "planifier", "rappelle-moi", "rappelle moi"]:
-        if verbe in t:
-            reste = t.split(verbe, 1)[1]
-            # Supprime les éléments de date/heure et mots inutiles
-            reste = re.sub(
-                r"(un |une |le |la |les |rendez-vous|rdv|événement|evenement|rappel|"
-                r"demain|aujourd'hui|ce soir|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|"
-                r"à \d+h.*|pour |avec )",
-                " ",
-                reste
-            )
-            reste = re.sub(r"\s+", " ", reste).strip(" ,.")
-            if len(reste) > 2:
-                summary = reste.capitalize()
-            break
+
+    # Cherche "avec X" ou "pour X"
+    avec_match = re.search(r"(?:avec|pour)\s+(.+?)(?:\s+à|\s+demain|\s+lundi|\s+mardi|\s+mercredi|\s+jeudi|\s+vendredi|\s+samedi|\s+dimanche|$)", t)
+    if avec_match:
+        candidat = avec_match.group(1).strip()
+        if len(candidat) > 1:
+            summary = candidat.capitalize()
+
+    # Sinon, prend ce qui reste après le type d'événement
+    if summary == "Rendez-vous":
+        for mot in ["réunion", "reunion", "rendez-vous", "rdv", "événement", "evenement", "rappel"]:
+            if mot in t:
+                apres = t.split(mot, 1)[1]
+                # Enlève les infos de temps
+                apres = re.sub(r"(\s+à\s+\d+h.*|\s+demain|\s+aujourd'hui|\s+lundi|\s+mardi|\s+mercredi|\s+jeudi|\s+vendredi|\s+samedi|\s+dimanche)", "", apres)
+                apres = re.sub(r"\s+", " ", apres).strip(" ,.")
+                if len(apres) > 2:
+                    summary = apres.capitalize()
+                break
 
     return create_event(summary, start_dt)
 
@@ -222,25 +223,21 @@ def repondre(texte: str) -> str:
     Returns:
         Réponse textuelle à prononcer.
     """
-    # Commandes de volume
     reponse_volume = gerer_volume(texte)
     if reponse_volume:
         print(f"[Volume] {reponse_volume}")
         return reponse_volume
 
-    # Commandes d'applications
     reponse_app = gerer_applications(texte)
     if reponse_app:
         print(f"[Apps] {reponse_app}")
         return reponse_app
 
-    # Création d'événement
     reponse_create = gerer_creation_evenement(texte)
     if reponse_create:
         print(f"[Calendrier] {reponse_create}")
         return reponse_create
 
-    # Lecture du calendrier
     reponse_cal = gerer_calendrier(texte)
     if reponse_cal:
         print(f"[Calendrier] {reponse_cal}")
@@ -252,7 +249,6 @@ def repondre(texte: str) -> str:
     date_str = maintenant.strftime("%A %d %B %Y")
     heure_str = maintenant.strftime("%H:%M")
 
-    # Recherche web
     contexte_web = ""
     if a_besoin_internet(texte):
         requete_propre = nettoyer_requete(texte)
@@ -300,7 +296,6 @@ def repondre(texte: str) -> str:
         reponse = response["message"]["content"].strip()
         print(f"[DEBUG brut] {reponse}")
 
-        # Nettoyage des balises de réflexion éventuelles
         reponse = re.sub(r"<think>.*?</think>", "", reponse, flags=re.DOTALL | re.IGNORECASE)
         reponse = re.sub(r"Thinking\.\.\..*?(done thinking\.|$)", "", reponse, flags=re.DOTALL | re.IGNORECASE)
         reponse = reponse.strip()
