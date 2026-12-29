@@ -2,6 +2,7 @@
 Interface graphique (HUD) de Jarvis.
 
 Affiche une petite fenêtre always-on-top avec :
+- Date (haut gauche)
 - Heure actuelle
 - Statut de Jarvis
 - Prochain événement du calendrier (sur 2 lignes)
@@ -175,6 +176,11 @@ def run_hud():
             pygame.draw.arc(screen, cyan, arc_rect, math.radians(angle), math.radians(angle + 80), 3)
             pygame.draw.arc(screen, cyan_dim, arc_rect, math.radians(angle + 180), math.radians(angle + 260), 2)
 
+            # Date (haut gauche)
+            date_str = datetime.now().strftime("%d %b %Y").upper()
+            date_surf = font_tiny.render(date_str, True, cyan_dim)
+            screen.blit(date_surf, (15, 20))
+
             # Heure
             now = datetime.now().strftime("%H:%M:%S")
             time_surf = font_big.render(now, True, cyan)
@@ -223,7 +229,6 @@ def run_hud():
     except Exception as e:
         print(f"[HUD] Erreur : {e}")
     finally:
-        # On ne fait pas pygame.quit() ici pour ne pas casser le mixer audio
         try:
             pygame.display.quit()
         except Exception:
