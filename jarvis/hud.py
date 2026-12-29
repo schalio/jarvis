@@ -8,7 +8,7 @@ Affiche une petite fenêtre always-on-top avec :
 - Prochain événement du calendrier (sur 2 lignes)
 - Volume système
 - Météo avec icône
-- Animations (cercles pulsants + arcs tournants)
+- Animations (cercles pulsants + arcs tournants + particules)
 - Possibilité de déplacer la fenêtre à la souris
 """
 
@@ -144,6 +144,18 @@ def run_hud():
         angle2 = 0
         pulse = 0
 
+        # Particules flottantes (angle initial, rayon, vitesse)
+        particles = [
+            (0, 95, 0.4),
+            (45, 100, 0.25),
+            (90, 90, 0.5),
+            (135, 105, 0.3),
+            (180, 92, 0.45),
+            (225, 98, 0.2),
+            (270, 88, 0.55),
+            (315, 102, 0.35),
+        ]
+
         while running:
             mouse_pos = pygame.mouse.get_pos()
 
@@ -170,6 +182,14 @@ def run_hud():
             screen.fill(dark)
 
             center = (width // 2, 145)
+
+            # Particules flottantes
+            for i, (base_angle, radius, speed) in enumerate(particles):
+                a = math.radians(base_angle + angle * speed)
+                px = center[0] + int(radius * math.cos(a))
+                py = center[1] + int(radius * math.sin(a))
+                size = 2 + (i % 2)
+                pygame.draw.circle(screen, cyan_dim, (px, py), size)
 
             # Cercle externe pulsant
             pygame.draw.circle(screen, cyan, center, pulse_radius, 2)
