@@ -129,7 +129,7 @@ def _prochain_jour(jour_cible: int) -> datetime:
     aujourd_hui = datetime.now()
     jours_a_ajouter = (jour_cible - aujourd_hui.weekday() + 7) % 7
     if jours_a_ajouter == 0:
-        jours_a_ajouter = 7  # Semaine prochaine si c'est aujourd'hui
+        jours_a_ajouter = 7
     return aujourd_hui + timedelta(days=jours_a_ajouter)
 
 
@@ -141,6 +141,7 @@ def gerer_creation_evenement(texte: str) -> str | None:
     - "Ajoute un rendez-vous demain à 15h avec Paul"
     - "Crée un rappel vendredi à 10h30 pour appeler le médecin"
     - "Planifiez une réunion lundi à 9h équipe"
+    - "Planifiez une réunion lundi à 9h. Équipe."
 
     Args:
         texte: Phrase de l'utilisateur.
@@ -183,27 +184,35 @@ def gerer_creation_evenement(texte: str) -> str | None:
     if start_dt < now and "aujourd'hui" not in t:
         start_dt += timedelta(days=1)
 
-    # Extraction du titre (plus intelligente)
+    # Extraction du titre
     summary = "Rendez-vous"
 
-    # Cherche "avec X" ou "pour X"
-    avec_match = re.search(r"(?:avec|pour)\s+(.+?)(?:\s+à|\s+demain|\s+lundi|\s+mardi|\s+mercredi|\s+jeudi|\s+vendredi|\s+samedi|\s+dimanche|$)", t)
+    # 1. Cherche "avec X" ou "pour X"
+    avec_match = re.search(r"(?:avec|pour)\s+([\w\sàâäéèêëïîôùûüç-]+?)(?:\s*[.,]|\s+à|\s+demain|\s+lundi|\s+mardi|\s+mercredi|\s+jeudi|\s+vendredi|\s+samedi|\s+dimanche|$)", t)
     if avec_match:
         candidat = avec_match.group(1).strip()
         if len(candidat) > 1:
             summary = candidat.capitalize()
 
-    # Sinon, prend ce qui reste après le type d'événement
+    # 2. Sinon, cherche un mot significatif à la fin de la phrase
     if summary == "Rendez-vous":
-        for mot in ["réunion", "reunion", "rendez-vous", "rdv", "événement", "evenement", "rappel"]:
-            if mot in t:
-                apres = t.split(mot, 1)[1]
-                # Enlève les infos de temps
-                apres = re.sub(r"(\s+à\s+\d+h.*|\s+demain|\s+aujourd'hui|\s+lundi|\s+mardi|\s+mercredi|\s+jeudi|\s+vendredi|\s+samedi|\s+dimanche)", "", apres)
-                apres = re.sub(r"\s+", " ", apres).strip(" ,.")
-                if len(apres) > 2:
-                    summary = apres.capitalize()
-                break
+        # Nettoie la ponctuation
+        propre = re.sub(r"[.,!?;:]", " ", t)
+        mots = propre.split()
+
+        # Mots à ignorer
+        ignore = {
+            "une", "un", "le", "la", "les", "de", "du", "des", "à", "a",
+            "planifiez", "planifie", "ajoute", "ajouter", "crée", "creer", "créer",
+            "réunion", "reunion", "rendez-vous", "rdv", "événement", "evenement", "rappel",
+            "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche",
+            "demain", "aujourd'hui", "h", "heures", "heure"
+        }
+
+        # Prend les derniers mots qui ne sont pas ignorés
+        candidats = [m for m in mots if m not in ignore and not m.isdigit() and len(m) > 2]
+        if candidats:
+            summary = " ".join(candidats[-2:]).capitalize()  # Prend jusqu'à 2 derniers mots
 
     return create_event(summary, start_dt)
 
