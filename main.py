@@ -15,7 +15,9 @@ from jarvis.audio import record_command
 from jarvis.stt import transcribe
 from jarvis.brain import repondre
 from jarvis.tts import speak
-from jarvis.hud import start_hud, set_status, stop_hud
+from jarvis.hud import start_hud, set_status, stop_hud, set_volume_display, set_next_event
+from jarvis.volume import get_volume
+from jarvis.calendar_google import get_events
 
 
 def doit_quitter(texte: str) -> bool:
@@ -37,6 +39,23 @@ def doit_quitter(texte: str) -> bool:
     return any(mot in t for mot in mots_cles)
 
 
+def update_hud_info():
+    """Met à jour le volume et le prochain événement dans le HUD."""
+    try:
+        vol = get_volume()
+        set_volume_display(vol)
+    except Exception:
+        pass
+
+    try:
+        events = get_events(days=2)
+        # Prend la première ligne comme prochain événement
+        first_line = events.split(".")[0].strip() if events else "Aucun événement"
+        set_next_event(first_line)
+    except Exception:
+        set_next_event("Calendrier indisponible")
+
+
 def main():
     """Lance Jarvis et gère la boucle principale."""
     print("\n=== Jarvis prêt ===")
@@ -44,28 +63,28 @@ def main():
     print("Exemple : 'Hey Jarvis, quelle heure est-il ?'")
     print("Dis 'Hey Jarvis, au revoir' pour quitter.")
 
-    # Démarre l'interface graphique
     start_hud()
     set_status("En écoute...")
+    update_hud_info()
 
     premiere_reponse = True
 
     try:
         while True:
             try:
-                # Attente du wake word
+                # Mise à jour périodique des infos du HUD
+                update_hud_info()
+
                 set_status("En écoute...")
                 if not wait_for_wakeword():
                     continue
 
-                # Enregistrement de la commande
                 set_status("Je t'écoute...")
                 audio = record_command()
                 if audio is None or len(audio) < 8000:
                     set_status("Trop court")
                     continue
 
-                # Transcription
                 set_status("Transcription...")
                 text = transcribe(audio)
                 if not text:
@@ -74,18 +93,15 @@ def main():
 
                 print(f"\nTu as dit : {text}")
 
-                # Commande de sortie
                 if doit_quitter(text):
                     print("Arrêt demandé.")
                     set_status("Au revoir")
                     speak("Au revoir Monsieur.")
                     break
 
-                # Traitement de la commande
                 set_status("Réflexion...")
                 reply = repondre(text)
 
-                # Salutation uniquement à la première réponse de la session
                 if premiere_reponse:
                     reply = "Bonjour Monsieur. " + reply
                     premiere_reponse = False
@@ -102,7 +118,6 @@ def main():
                 print(f"Erreur : {e}")
                 set_status("Erreur")
     finally:
-        # Fermeture propre du HUD
         stop_hud()
         print("HUD fermé.")
 
