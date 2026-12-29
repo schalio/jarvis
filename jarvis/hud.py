@@ -6,6 +6,7 @@ Affiche une petite fenêtre always-on-top avec :
 - Statut de Jarvis
 - Prochain événement du calendrier (sur 2 lignes)
 - Volume système
+- Météo avec icône
 - Animations (cercles pulsants + arcs tournants)
 - Possibilité de déplacer la fenêtre à la souris
 """
@@ -14,11 +15,13 @@ import pygame
 import threading
 import math
 from datetime import datetime
+from jarvis.weather import get_weather
 
 # État partagé
 status = "En écoute..."
 next_event = "Aucun événement"
 volume_level = 50
+weather_data = {"temp": "--", "icon": "cloud"}
 running = True
 hud_thread = None
 
@@ -41,6 +44,12 @@ def set_volume_display(vol: int):
     volume_level = vol
 
 
+def set_weather(data: dict):
+    """Met à jour les données météo."""
+    global weather_data
+    weather_data = data
+
+
 def stop_hud():
     """Arrête proprement le HUD et attend la fin du thread."""
     global running
@@ -56,6 +65,43 @@ def _truncate(text: str, font, max_width: int) -> str:
     while font.size(text + "...")[0] > max_width and len(text) > 0:
         text = text[:-1]
     return text + "..."
+
+
+def _draw_weather_icon(screen, icon_type: str, x: int, y: int, color):
+    """Dessine une icône météo simple."""
+    if icon_type == "sun":
+        pygame.draw.circle(screen, color, (x, y), 8)
+        for i in range(8):
+            angle = i * math.pi / 4
+            x1 = x + int(12 * math.cos(angle))
+            y1 = y + int(12 * math.sin(angle))
+            x2 = x + int(16 * math.cos(angle))
+            y2 = y + int(16 * math.sin(angle))
+            pygame.draw.line(screen, color, (x1, y1), (x2, y2), 2)
+    elif icon_type == "cloud":
+        pygame.draw.circle(screen, color, (x - 6, y), 7)
+        pygame.draw.circle(screen, color, (x + 6, y), 8)
+        pygame.draw.circle(screen, color, (x, y - 4), 6)
+    elif icon_type == "cloud_sun":
+        pygame.draw.circle(screen, color, (x + 8, y - 6), 6)
+        pygame.draw.circle(screen, color, (x - 4, y + 2), 7)
+        pygame.draw.circle(screen, color, (x + 6, y + 2), 8)
+    elif icon_type == "rain":
+        pygame.draw.circle(screen, color, (x - 5, y - 4), 6)
+        pygame.draw.circle(screen, color, (x + 5, y - 4), 7)
+        for i in range(3):
+            pygame.draw.line(screen, color, (x - 8 + i * 8, y + 6), (x - 10 + i * 8, y + 12), 2)
+    elif icon_type == "snow":
+        pygame.draw.circle(screen, color, (x, y), 6, 1)
+        pygame.draw.line(screen, color, (x - 8, y), (x + 8, y), 1)
+        pygame.draw.line(screen, color, (x, y - 8), (x, y + 8), 1)
+    elif icon_type == "storm":
+        pygame.draw.circle(screen, color, (x - 4, y - 4), 6)
+        pygame.draw.circle(screen, color, (x + 4, y - 4), 7)
+        pygame.draw.polygon(screen, color, [(x - 2, y + 4), (x + 4, y + 4), (x, y + 12)])
+    else:  # fog or default
+        for i in range(3):
+            pygame.draw.line(screen, color, (x - 10, y - 4 + i * 5), (x + 10, y - 4 + i * 5), 2)
 
 
 def run_hud():
@@ -141,6 +187,13 @@ def run_hud():
             # Titre
             label = font_small.render("JARVIS", True, cyan)
             screen.blit(label, (width // 2 - label.get_width() // 2, 25))
+
+            # Météo (haut droite)
+            temp = weather_data.get("temp", "--")
+            icon = weather_data.get("icon", "cloud")
+            _draw_weather_icon(screen, icon, width - 70, 35, cyan)
+            temp_surf = font_small.render(f"{temp}°", True, cyan)
+            screen.blit(temp_surf, (width - 45, 26))
 
             # Prochain événement sur 2 lignes
             if ", " in next_event:
