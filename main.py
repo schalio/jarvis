@@ -17,7 +17,7 @@ from jarvis.brain import repondre
 from jarvis.tts import speak
 from jarvis.hud import start_hud, set_status, stop_hud, set_volume_display, set_next_event
 from jarvis.volume import get_volume
-from jarvis.calendar_google import get_events
+from jarvis.calendar_google import get_next_upcoming_event
 
 
 def doit_quitter(texte: str) -> bool:
@@ -48,10 +48,8 @@ def update_hud_info():
         pass
 
     try:
-        events = get_events(days=2)
-        # Prend la première ligne comme prochain événement
-        first_line = events.split(".")[0].strip() if events else "Aucun événement"
-        set_next_event(first_line)
+        next_evt = get_next_upcoming_event()
+        set_next_event(next_evt)
     except Exception:
         set_next_event("Calendrier indisponible")
 
@@ -72,7 +70,6 @@ def main():
     try:
         while True:
             try:
-                # Mise à jour périodique des infos du HUD
                 update_hud_info()
 
                 set_status("En écoute...")
