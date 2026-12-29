@@ -134,12 +134,14 @@ def run_hud():
 
         cyan = (0, 255, 255)
         cyan_dim = (0, 180, 180)
+        cyan_faint = (0, 100, 100)
         dark = (8, 12, 20)
 
         dragging = False
         drag_offset = (0, 0)
 
         angle = 0
+        angle2 = 0
         pulse = 0
 
         while running:
@@ -159,22 +161,40 @@ def run_hud():
                     new_y = win32gui.GetCursorPos()[1] - drag_offset[1]
                     win32gui.SetWindowPos(hwnd, win32con.HWND_TOPMOST, new_x, new_y, 0, 0, win32con.SWP_NOSIZE)
 
-            angle = (angle + 1.2) % 360
-            pulse = (pulse + 0.04) % (2 * math.pi)
-            pulse_radius = 68 + int(4 * math.sin(pulse))
+            angle = (angle + 1.0) % 360
+            angle2 = (angle2 - 0.6) % 360
+            pulse = (pulse + 0.03) % (2 * math.pi)
+            pulse_radius = 70 + int(5 * math.sin(pulse))
+            inner_pulse = 48 + int(2 * math.sin(pulse * 1.5))
 
             screen.fill(dark)
 
             center = (width // 2, 145)
 
-            # Cercles
+            # Cercle externe pulsant
             pygame.draw.circle(screen, cyan, center, pulse_radius, 2)
-            pygame.draw.circle(screen, cyan_dim, center, 52, 1)
 
-            # Arcs tournants
-            arc_rect = pygame.Rect(center[0] - 80, center[1] - 80, 160, 160)
-            pygame.draw.arc(screen, cyan, arc_rect, math.radians(angle), math.radians(angle + 80), 3)
-            pygame.draw.arc(screen, cyan_dim, arc_rect, math.radians(angle + 180), math.radians(angle + 260), 2)
+            # Cercle interne
+            pygame.draw.circle(screen, cyan_dim, center, inner_pulse, 1)
+
+            # Cercle pointillé (segments)
+            for i in range(12):
+                a = math.radians(i * 30 + angle * 0.5)
+                x1 = center[0] + int(58 * math.cos(a))
+                y1 = center[1] + int(58 * math.sin(a))
+                x2 = center[0] + int(62 * math.cos(a))
+                y2 = center[1] + int(62 * math.sin(a))
+                pygame.draw.line(screen, cyan_faint, (x1, y1), (x2, y2), 2)
+
+            # Arcs tournants principaux
+            arc_rect = pygame.Rect(center[0] - 85, center[1] - 85, 170, 170)
+            pygame.draw.arc(screen, cyan, arc_rect, math.radians(angle), math.radians(angle + 70), 3)
+            pygame.draw.arc(screen, cyan, arc_rect, math.radians(angle + 180), math.radians(angle + 250), 3)
+
+            # Arcs secondaires (sens inverse)
+            arc_rect2 = pygame.Rect(center[0] - 75, center[1] - 75, 150, 150)
+            pygame.draw.arc(screen, cyan_dim, arc_rect2, math.radians(angle2), math.radians(angle2 + 50), 2)
+            pygame.draw.arc(screen, cyan_dim, arc_rect2, math.radians(angle2 + 160), math.radians(angle2 + 210), 2)
 
             # Date (haut gauche)
             date_str = datetime.now().strftime("%d %b %Y").upper()
