@@ -1,3 +1,11 @@
+"""
+Module audio de Jarvis.
+
+Gère :
+- L'enregistrement de la commande après le wake word
+- La lecture des fichiers audio (réponses vocales)
+"""
+
 import sounddevice as sd
 import numpy as np
 import pygame
@@ -8,16 +16,25 @@ import keyboard
 from config import MICROPHONE_DEVICE, SAMPLE_RATE
 
 
-pygame.mixer.init()
-
 # Seuil d'énergie pour détecter la voix (ajustable)
 ENERGY_THRESHOLD = 0.02
 SILENCE_DURATION = 1.0  # secondes de silence pour terminer l'enregistrement
 MAX_RECORDING = 15      # secondes max
 
 
+def _ensure_mixer():
+    """S'assure que le mixer pygame est initialisé."""
+    if not pygame.mixer.get_init():
+        pygame.mixer.init()
+
+
 def record_command() -> np.ndarray | None:
-    """Enregistre la commande après le wake word."""
+    """
+    Enregistre la commande après le wake word.
+
+    Returns:
+        Tableau numpy de l'audio, ou None si rien n'a été capté.
+    """
     print("Je t'écoute...")
 
     recording = []
@@ -66,14 +83,25 @@ def record_command() -> np.ndarray | None:
 
 
 def play_audio_file(path: str):
-    """Joue un fichier audio avec pygame et le supprime ensuite."""
+    """
+    Joue un fichier audio avec pygame et le supprime ensuite.
+
+    Args:
+        path: Chemin du fichier audio à jouer.
+    """
     try:
+        _ensure_mixer()
         pygame.mixer.music.load(path)
         pygame.mixer.music.play()
         while pygame.mixer.music.get_busy():
             pygame.time.wait(100)
+    except Exception as e:
+        print(f"[Audio] Erreur de lecture : {e}")
     finally:
-        pygame.mixer.music.unload()
+        try:
+            pygame.mixer.music.unload()
+        except Exception:
+            pass
         try:
             os.remove(path)
         except OSError:
