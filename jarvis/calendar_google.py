@@ -206,9 +206,13 @@ def is_create_event_command(texte: str) -> bool:
         True si c'est une commande de création.
     """
     t = texte.lower()
-    mots = [
+    verbes = [
         "ajoute", "ajouter", "crée", "creer", "créer",
-        "nouveau rendez-vous", "nouveau rdv", "planifie", "planifier",
-        "rappelle-moi", "rappelle moi"
+        "planifie", "planifier", "planifiez",
+        "rappelle-moi", "rappelle moi", "programme", "programmer"
     ]
-    return any(mot in t for mot in mots) and any(mot in t for mot in ["rendez-vous", "rdv", "événement", "evenement", "rappel"])
+    objets = [
+        "rendez-vous", "rdv", "événement", "evenement", "rappel",
+        "réunion", "reunion", "meeting"
+    ]
+    return any(v in t for v in verbes) and any(o in t for o in objets)
