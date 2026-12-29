@@ -15,9 +15,10 @@ from jarvis.audio import record_command
 from jarvis.stt import transcribe
 from jarvis.brain import repondre
 from jarvis.tts import speak
-from jarvis.hud import start_hud, set_status, stop_hud, set_volume_display, set_next_event
+from jarvis.hud import start_hud, set_status, stop_hud, set_volume_display, set_next_event, set_weather
 from jarvis.volume import get_volume
 from jarvis.calendar_google import get_next_upcoming_event
+from jarvis.weather import get_weather
 
 
 def doit_quitter(texte: str) -> bool:
@@ -40,7 +41,7 @@ def doit_quitter(texte: str) -> bool:
 
 
 def update_hud_info():
-    """Met à jour le volume et le prochain événement dans le HUD."""
+    """Met à jour le volume, le prochain événement et la météo dans le HUD."""
     try:
         vol = get_volume()
         set_volume_display(vol)
@@ -52,6 +53,12 @@ def update_hud_info():
         set_next_event(next_evt)
     except Exception:
         set_next_event("Calendrier indisponible")
+
+    try:
+        weather = get_weather()
+        set_weather(weather)
+    except Exception:
+        pass
 
 
 def main():
