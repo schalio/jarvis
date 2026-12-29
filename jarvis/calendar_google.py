@@ -1,6 +1,15 @@
+"""
+Module Google Calendar pour Jarvis.
+
+Permet de :
+- Lire les événements (aujourd'hui, demain, semaine)
+- Créer de nouveaux événements
+"""
+
 import os
 import datetime
 import locale
+import re
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -15,15 +24,20 @@ except locale.Error:
     except locale.Error:
         pass
 
-# Scope en lecture seule
-SCOPES = ["https://www.googleapis.com/auth/calendar.readonly"]
+# Scope en lecture + écriture
+SCOPES = ["https://www.googleapis.com/auth/calendar"]
 
 TOKEN_PATH = "token_calendar.json"
 CREDENTIALS_PATH = "credentials.json"
 
 
 def get_calendar_service():
-    """Authentifie et retourne le service Google Calendar."""
+    """
+    Authentifie et retourne le service Google Calendar.
+
+    Returns:
+        Service Google Calendar authentifié.
+    """
     creds = None
 
     if os.path.exists(TOKEN_PATH):
@@ -48,7 +62,15 @@ def get_calendar_service():
 
 
 def get_events(days: int = 1) -> str:
-    """Récupère les événements des prochains jours."""
+    """
+    Récupère les événements des prochains jours.
+
+    Args:
+        days: Nombre de jours à regarder.
+
+    Returns:
+        Résumé textuel des événements.
+    """
     try:
         service = get_calendar_service()
 
@@ -115,8 +137,54 @@ def get_events(days: int = 1) -> str:
         return f"Erreur lors de la lecture du calendrier : {e}"
 
 
+def create_event(summary: str, start_dt: datetime.datetime, duration_hours: float = 1.0) -> str:
+    """
+    Crée un événement dans le calendrier principal.
+
+    Args:
+        summary: Titre de l'événement.
+        start_dt: Date et heure de début.
+        duration_hours: Durée en heures.
+
+    Returns:
+        Message de confirmation ou d'erreur.
+    """
+    try:
+        service = get_calendar_service()
+
+        end_dt = start_dt + datetime.timedelta(hours=duration_hours)
+
+        event = {
+            "summary": summary,
+            "start": {
+                "dateTime": start_dt.isoformat(),
+                "timeZone": "Europe/Paris",
+            },
+            "end": {
+                "dateTime": end_dt.isoformat(),
+                "timeZone": "Europe/Paris",
+            },
+        }
+
+        created = service.events().insert(calendarId="primary", body=event).execute()
+        heure = start_dt.strftime("%H:%M")
+        jour = start_dt.strftime("%A %d %B")
+        return f"Événement créé : {summary}, le {jour} à {heure}."
+
+    except Exception as e:
+        return f"Erreur lors de la création de l'événement : {e}"
+
+
 def is_calendar_command(texte: str) -> bool:
-    """Détecte si la phrase concerne le calendrier."""
+    """
+    Détecte si la phrase concerne le calendrier (lecture).
+
+    Args:
+        texte: Phrase de l'utilisateur.
+
+    Returns:
+        True si c'est une commande de lecture de calendrier.
+    """
     t = texte.lower()
     mots = [
         "calendrier", "agenda", "rendez-vous", "rdv",
@@ -125,3 +193,22 @@ def is_calendar_command(texte: str) -> bool:
         "mes rendez-vous", "mon agenda"
     ]
     return any(mot in t for mot in mots)
+
+
+def is_create_event_command(texte: str) -> bool:
+    """
+    Détecte si la phrase demande de créer un événement.
+
+    Args:
+        texte: Phrase de l'utilisateur.
+
+    Returns:
+        True si c'est une commande de création.
+    """
+    t = texte.lower()
+    mots = [
+        "ajoute", "ajouter", "crée", "creer", "créer",
+        "nouveau rendez-vous", "nouveau rdv", "planifie", "planifier",
+        "rappelle-moi", "rappelle moi"
+    ]
+    return any(mot in t for mot in mots) and any(mot in t for mot in ["rendez-vous", "rdv", "événement", "evenement", "rappel"])
