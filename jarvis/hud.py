@@ -4,6 +4,8 @@ Interface graphique (HUD) de Jarvis.
 Affiche une petite fenêtre always-on-top avec :
 - Heure actuelle
 - Statut de Jarvis
+- Prochain événement du calendrier
+- Volume système
 - Animations (cercles pulsants + arcs tournants)
 - Possibilité de déplacer la fenêtre à la souris
 """
@@ -13,21 +15,30 @@ import threading
 import math
 from datetime import datetime
 
-# État partagé entre le thread HUD et le thread principal
+# État partagé
 status = "En écoute..."
+next_event = "Aucun événement"
+volume_level = 50
 running = True
 hud_thread = None
 
 
 def set_status(new_status: str):
-    """
-    Met à jour le texte de statut affiché dans le HUD.
-
-    Args:
-        new_status: Nouveau statut à afficher.
-    """
+    """Met à jour le texte de statut affiché dans le HUD."""
     global status
     status = new_status
+
+
+def set_next_event(event_text: str):
+    """Met à jour le prochain événement affiché."""
+    global next_event
+    next_event = event_text
+
+
+def set_volume_display(vol: int):
+    """Met à jour l'affichage du volume."""
+    global volume_level
+    volume_level = vol
 
 
 def stop_hud():
@@ -38,13 +49,22 @@ def stop_hud():
         hud_thread.join(timeout=1.5)
 
 
+def _truncate(text: str, font, max_width: int) -> str:
+    """Tronque un texte pour qu'il tienne dans une largeur donnée."""
+    if font.size(text)[0] <= max_width:
+        return text
+    while font.size(text + "...")[0] > max_width and len(text) > 0:
+        text = text[:-1]
+    return text + "..."
+
+
 def run_hud():
     """Boucle principale du HUD (exécutée dans un thread séparé)."""
     global running
     try:
         pygame.init()
 
-        width, height = 420, 320
+        width, height = 440, 340
         screen = pygame.display.set_mode((width, height), pygame.NOFRAME)
         pygame.display.set_caption("Jarvis HUD")
 
@@ -53,7 +73,6 @@ def run_hud():
             import win32gui
             import win32con
             hwnd = pygame.display.get_wm_info()["window"]
-            # Fenêtre semi-transparente et always on top
             win32gui.SetWindowLong(hwnd, win32con.GWL_EXSTYLE,
                                    win32gui.GetWindowLong(hwnd, win32con.GWL_EXSTYLE) | win32con.WS_EX_LAYERED)
             win32gui.SetLayeredWindowAttributes(hwnd, 0, 210, win32con.LWA_ALPHA)
@@ -63,17 +82,16 @@ def run_hud():
 
         clock = pygame.time.Clock()
         font_big = pygame.font.SysFont("consolas", 32, bold=True)
-        font_small = pygame.font.SysFont("consolas", 16)
+        font_small = pygame.font.SysFont("consolas", 15)
+        font_tiny = pygame.font.SysFont("consolas", 13)
 
         cyan = (0, 255, 255)
         cyan_dim = (0, 180, 180)
         dark = (8, 12, 20)
 
-        # Gestion du déplacement de la fenêtre
         dragging = False
         drag_offset = (0, 0)
 
-        # Variables d'animation
         angle = 0
         pulse = 0
 
@@ -90,19 +108,17 @@ def run_hud():
                 elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
                     dragging = False
                 elif event.type == pygame.MOUSEMOTION and dragging and hwnd:
-                    # Déplace la fenêtre selon le mouvement de la souris
                     new_x = win32gui.GetCursorPos()[0] - drag_offset[0]
                     new_y = win32gui.GetCursorPos()[1] - drag_offset[1]
                     win32gui.SetWindowPos(hwnd, win32con.HWND_TOPMOST, new_x, new_y, 0, 0, win32con.SWP_NOSIZE)
 
-            # Mise à jour des animations
             angle = (angle + 1.2) % 360
             pulse = (pulse + 0.04) % (2 * math.pi)
             pulse_radius = 68 + int(4 * math.sin(pulse))
 
             screen.fill(dark)
 
-            center = (width // 2, 140)
+            center = (width // 2, 145)
 
             # Cercles
             pygame.draw.circle(screen, cyan, center, pulse_radius, 2)
@@ -120,11 +136,21 @@ def run_hud():
 
             # Statut
             status_surf = font_small.render(status, True, cyan)
-            screen.blit(status_surf, (width // 2 - status_surf.get_width() // 2, 250))
+            screen.blit(status_surf, (width // 2 - status_surf.get_width() // 2, 255))
 
             # Titre
             label = font_small.render("JARVIS", True, cyan)
-            screen.blit(label, (width // 2 - label.get_width() // 2, 30))
+            screen.blit(label, (width // 2 - label.get_width() // 2, 25))
+
+            # Prochain événement (bas gauche, largeur fixe)
+            event_display = _truncate(next_event, font_tiny, 250)
+            event_surf = font_tiny.render(event_display, True, cyan_dim)
+            screen.blit(event_surf, (15, height - 28))
+
+            # Volume (bas droite)
+            vol_text = f"Vol {volume_level}%"
+            vol_surf = font_tiny.render(vol_text, True, cyan)
+            screen.blit(vol_surf, (width - vol_surf.get_width() - 15, height - 28))
 
             pygame.display.flip()
             clock.tick(60)
