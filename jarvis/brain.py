@@ -67,6 +67,10 @@ def gerer_applications(texte: str) -> str | None:
 
 def gerer_calendrier(texte: str) -> str | None:
     """Détecte et exécute les commandes de calendrier."""
+    # Ne pas intercepter les questions météo
+    if any(mot in texte.lower() for mot in ["météo", "meteo", "température", "temps qu'il fait"]):
+        return None
+
     if not is_calendar_command(texte):
         return None
 
@@ -76,25 +80,21 @@ def gerer_calendrier(texte: str) -> str | None:
     elif "semaine" in t or "cette semaine" in t:
         return get_events(days=7)
     else:
-        # Par défaut : aujourd'hui
         return get_events(days=1)
 
 
 def repondre(texte: str) -> str:
     """Génère une réponse via Ollama, avec recherche web et commandes système si nécessaire."""
-    # Commandes de volume
     reponse_volume = gerer_volume(texte)
     if reponse_volume:
         print(f"[Volume] {reponse_volume}")
         return reponse_volume
 
-    # Commandes d'applications
     reponse_app = gerer_applications(texte)
     if reponse_app:
         print(f"[Apps] {reponse_app}")
         return reponse_app
 
-    # Commandes de calendrier
     reponse_cal = gerer_calendrier(texte)
     if reponse_cal:
         print(f"[Calendrier] {reponse_cal}")
