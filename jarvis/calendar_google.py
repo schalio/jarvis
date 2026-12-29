@@ -4,6 +4,7 @@ Module Google Calendar pour Jarvis.
 Permet de :
 - Lire les événements (aujourd'hui, demain, semaine)
 - Créer de nouveaux événements
+- Récupérer le prochain événement à venir
 """
 
 import os
@@ -135,6 +136,64 @@ def get_events(days: int = 1) -> str:
 
     except Exception as e:
         return f"Erreur lors de la lecture du calendrier : {e}"
+
+
+def get_next_upcoming_event() -> str:
+    """
+    Retourne le prochain événement qui commence aujourd'hui ou plus tard.
+
+    Ignore les événements multi-jours déjà en cours.
+
+    Returns:
+        Texte formaté du prochain événement, ou un message par défaut.
+    """
+    try:
+        service = get_calendar_service()
+        now = datetime.datetime.now()
+        today = now.date()
+
+        time_min = now.isoformat() + "Z"
+        time_max = (now + datetime.timedelta(days=7)).isoformat() + "Z"
+
+        events_result = service.events().list(
+            calendarId="primary",
+            timeMin=time_min,
+            timeMax=time_max,
+            maxResults=15,
+            singleEvents=True,
+            orderBy="startTime"
+        ).execute()
+
+        events = events_result.get("items", [])
+
+        for event in events:
+            start_raw = event["start"].get("dateTime", event["start"].get("date"))
+            summary = event.get("summary", "(sans titre)")
+
+            try:
+                start_dt = datetime.datetime.fromisoformat(start_raw.replace("Z", "+00:00"))
+                start_date = start_dt.date()
+
+                # On ne garde que les événements qui commencent aujourd'hui ou plus tard
+                if start_date < today:
+                    continue
+
+                heure = start_dt.strftime("%H:%M")
+                if start_date == today:
+                    return f"Aujourd'hui à {heure}, {summary}"
+                elif start_date == today + datetime.timedelta(days=1):
+                    return f"Demain à {heure}, {summary}"
+                else:
+                    jour = start_dt.strftime("%A %d %B")
+                    return f"{jour} à {heure}, {summary}"
+
+            except Exception:
+                continue
+
+        return "Aucun événement à venir"
+
+    except Exception:
+        return "Calendrier indisponible"
 
 
 def create_event(summary: str, start_dt: datetime.datetime, duration_hours: float = 1.0) -> str:
