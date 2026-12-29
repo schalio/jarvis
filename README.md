@@ -1,24 +1,49 @@
 # Jarvis
 
-Assistant vocal personnel pour Windows 11.
+Assistant vocal personnel pour Windows, inspiré de Jarvis (Iron Man).
 
-## Fonctionnalités actuelles
+## Fonctionnalités
 
-- Wake word local ("Hey Jarvis" avec openWakeWord)
-- Reconnaissance vocale (faster-whisper)
-- Cerveau local (Ollama)
-- Synthèse vocale (edge-tts)
-- Recherche internet + actualités (Google Actualités)
-- Contrôle du volume Windows
-- Ouverture d'applications
+- **Wake word** : activation par « Hey Jarvis » (openWakeWord)
+- **Reconnaissance vocale** : faster-whisper
+- **Synthèse vocale** : edge-tts
+- **Cerveau** : modèle local via Ollama
+- **Recherche web** et actualités (Google Actualités)
+- **Calendrier Google** (lecture)
+- **Contrôle du volume** Windows
+- **Ouverture d'applications** (Menu Démarrer + Microsoft Store)
+- **HUD** graphique déplçable avec animations
+
+## Prérequis
+
+- Python 3.12
+- Ollama avec un modèle chargé (ex. `huihui_ai/qwen3-abliterated`)
+- Microphone
 
 ## Installation
 
 ```bash
-py -3.12 -m venv venv
+git clone https://github.com/schalio/jarvis.git
+cd jarvis
+python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
 ```
+
+## Configuration
+
+### Calendrier Google
+
+1. Créer un projet sur [Google Cloud Console](https://console.cloud.google.com/)
+2. Activer l'API Google Calendar
+3. Créer des identifiants OAuth (Application de bureau)
+4. Télécharger le fichier et le renommer en `credentials.json`
+5. Le placer à la racine du projet
+6. Ajouter ton compte Gmail comme utilisateur de test dans l'écran de consentement OAuth
+
+### Microphone
+
+Le périphérique micro est défini dans `config.py` (`MICROPHONE_DEVICE`).
 
 ## Lancement
 
@@ -26,11 +51,37 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Dis **"Hey Jarvis"** puis ta demande.
+Dis **« Hey Jarvis »** suivi de ta demande.
 
-## Exemples
+Pour quitter : **« Hey Jarvis, au revoir »**
 
-- "Hey Jarvis, quelle heure est-il ?"
-- "Hey Jarvis, ouvre Chrome"
-- "Hey Jarvis, quelles sont les actualités ?"
-- "Hey Jarvis, au revoir"
+## Structure du projet
+
+```
+jarvis/
+├── main.py                 # Boucle principale
+├── config.py               # Configuration
+├── jarvis/
+│   ├── audio.py            # Enregistrement audio
+│   ├── stt.py              # Transcription (Whisper)
+│   ├── tts.py              # Synthèse vocale
+│   ├── brain.py            # Routage des commandes + LLM
+│   ├── wakeword.py         # Détection « Hey Jarvis »
+│   ├── hud.py              # Interface graphique
+│   ├── volume.py           # Contrôle du volume
+│   ├── apps.py             # Ouverture d'applications
+│   ├── calendar_google.py  # Calendrier Google
+│   ├── search.py           # Recherche web / actualités
+│   └── utils.py            # Utilitaires
+└── requirements.txt
+```
+
+## Commandes vocales utiles
+
+- « Quelle heure est-il ? »
+- « Qu'est-ce que j'ai aujourd'hui ? »
+- « Quelle est la météo à Mulhouse ? »
+- « Quelles sont les actualités ? »
+- « Ouvre Chrome »
+- « Volume à 30 % »
+- « Au revoir »
