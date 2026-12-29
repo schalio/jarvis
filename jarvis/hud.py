@@ -223,8 +223,9 @@ def run_hud():
     except Exception as e:
         print(f"[HUD] Erreur : {e}")
     finally:
+        # On ne fait pas pygame.quit() ici pour ne pas casser le mixer audio
         try:
-            pygame.quit()
+            pygame.display.quit()
         except Exception:
             pass
 
