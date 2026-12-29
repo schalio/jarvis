@@ -5,6 +5,7 @@ Gère le routage des commandes :
 - Contrôle du volume système
 - Ouverture d'applications
 - Lecture et création d'événements dans le calendrier Google
+- Lecture des mails Gmail
 - Recherche web / actualités
 - Réponse via le LLM local (Ollama)
 """
@@ -17,6 +18,7 @@ from jarvis.utils import nettoyer_requete
 from jarvis.volume import get_volume, set_volume, change_volume, mute, unmute, toggle_mute, is_muted
 from jarvis.apps import open_app, is_open_command
 from jarvis.calendar_google import get_events, is_calendar_command, is_create_event_command, create_event
+from jarvis.gmail_google import get_unread_count, get_recent_unread, is_mail_command
 from config import (
     OLLAMA_MODEL,
     OLLAMA_TEMPERATURE,
@@ -108,7 +110,6 @@ def gerer_calendrier(texte: str) -> str | None:
     Returns:
         Résumé des événements ou None.
     """
-    # Ne pas intercepter les questions météo
     if any(mot in texte.lower() for mot in ["météo", "meteo", "température", "temps qu'il fait"]):
         return None
 
@@ -124,6 +125,29 @@ def gerer_calendrier(texte: str) -> str | None:
         return get_events(days=1)
 
 
+def gerer_mails(texte: str) -> str | None:
+    """
+    Détecte et exécute les commandes mail.
+
+    Args:
+        texte: Phrase de l'utilisateur.
+
+    Returns:
+        Réponse concernant les mails ou None.
+    """
+    if not is_mail_command(texte):
+        return None
+
+    t = texte.lower()
+
+    # Demande de lecture des derniers mails
+    if any(mot in t for mot in ["lis", "lire", "dernier", "derniers", "résumé", "resume"]):
+        return get_recent_unread(max_results=3)
+
+    # Par défaut : nombre de non lus
+    return get_unread_count()
+
+
 def _prochain_jour(jour_cible: int) -> datetime:
     """Retourne la prochaine occurrence d'un jour de la semaine."""
     aujourd_hui = datetime.now()
@@ -137,12 +161,6 @@ def gerer_creation_evenement(texte: str) -> str | None:
     """
     Détecte et crée un événement dans le calendrier.
 
-    Supporte des phrases comme :
-    - "Ajoute un rendez-vous demain à 15h avec Paul"
-    - "Crée un rappel vendredi à 10h30 pour appeler le médecin"
-    - "Planifiez une réunion lundi à 9h équipe"
-    - "Planifiez une réunion lundi à 9h. Équipe."
-
     Args:
         texte: Phrase de l'utilisateur.
 
@@ -154,7 +172,6 @@ def gerer_creation_evenement(texte: str) -> str | None:
 
     t = texte.lower()
 
-    # Extraction de l'heure
     heure_match = re.search(r"(\d{1,2})\s*h(?:eures?)?(?:\s*(\d{2}))?", t)
     if not heure_match:
         return "Je n'ai pas compris l'heure. Précise par exemple 'demain à 15h' ou 'vendredi à 10h30'."
@@ -162,7 +179,6 @@ def gerer_creation_evenement(texte: str) -> str | None:
     heure = int(heure_match.group(1))
     minutes = int(heure_match.group(2) or 0)
 
-    # Détermination de la date
     now = datetime.now()
     date = None
 
@@ -184,23 +200,18 @@ def gerer_creation_evenement(texte: str) -> str | None:
     if start_dt < now and "aujourd'hui" not in t:
         start_dt += timedelta(days=1)
 
-    # Extraction du titre
     summary = "Rendez-vous"
 
-    # 1. Cherche "avec X" ou "pour X"
     avec_match = re.search(r"(?:avec|pour)\s+([\w\sàâäéèêëïîôùûüç-]+?)(?:\s*[.,]|\s+à|\s+demain|\s+lundi|\s+mardi|\s+mercredi|\s+jeudi|\s+vendredi|\s+samedi|\s+dimanche|$)", t)
     if avec_match:
         candidat = avec_match.group(1).strip()
         if len(candidat) > 1:
             summary = candidat.capitalize()
 
-    # 2. Sinon, cherche un mot significatif à la fin de la phrase
     if summary == "Rendez-vous":
-        # Nettoie la ponctuation
         propre = re.sub(r"[.,!?;:]", " ", t)
         mots = propre.split()
 
-        # Mots à ignorer
         ignore = {
             "une", "un", "le", "la", "les", "de", "du", "des", "à", "a",
             "planifiez", "planifie", "ajoute", "ajouter", "crée", "creer", "créer",
@@ -209,10 +220,9 @@ def gerer_creation_evenement(texte: str) -> str | None:
             "demain", "aujourd'hui", "h", "heures", "heure"
         }
 
-        # Prend les derniers mots qui ne sont pas ignorés
         candidats = [m for m in mots if m not in ignore and not m.isdigit() and len(m) > 2]
         if candidats:
-            summary = " ".join(candidats[-2:]).capitalize()  # Prend jusqu'à 2 derniers mots
+            summary = " ".join(candidats[-2:]).capitalize()
 
     return create_event(summary, start_dt)
 
@@ -222,7 +232,7 @@ def repondre(texte: str) -> str:
     Génère une réponse à partir de la phrase de l'utilisateur.
 
     Ordre de traitement :
-    1. Commandes système (volume, applications, calendrier)
+    1. Commandes système (volume, applications, calendrier, mails)
     2. Recherche web si nécessaire
     3. Réponse du LLM local (Ollama)
 
@@ -251,6 +261,11 @@ def repondre(texte: str) -> str:
     if reponse_cal:
         print(f"[Calendrier] {reponse_cal}")
         return reponse_cal
+
+    reponse_mail = gerer_mails(texte)
+    if reponse_mail:
+        print(f"[Mails] {reponse_mail}")
+        return reponse_mail
 
     print("Réflexion en cours (Ollama)...")
 
