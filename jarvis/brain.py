@@ -1,3 +1,14 @@
+"""
+Cerveau de Jarvis.
+
+Gère le routage des commandes :
+- Contrôle du volume système
+- Ouverture d'applications
+- Lecture du calendrier Google
+- Recherche web / actualités
+- Réponse via le LLM local (Ollama)
+"""
+
 import ollama
 import re
 from datetime import datetime
@@ -15,7 +26,15 @@ from config import (
 
 
 def gerer_volume(texte: str) -> str | None:
-    """Détecte et exécute les commandes de volume. Retourne un message ou None."""
+    """
+    Détecte et exécute les commandes de volume.
+
+    Args:
+        texte: Phrase de l'utilisateur.
+
+    Returns:
+        Message de confirmation ou None si ce n'est pas une commande volume.
+    """
     t = texte.lower()
 
     if any(mot in t for mot in ["mute", "coupe le son", "silence", "tais-toi"]):
@@ -50,7 +69,15 @@ def gerer_volume(texte: str) -> str | None:
 
 
 def gerer_applications(texte: str) -> str | None:
-    """Détecte et exécute les commandes d'ouverture d'applications."""
+    """
+    Détecte et exécute les commandes d'ouverture d'applications.
+
+    Args:
+        texte: Phrase de l'utilisateur.
+
+    Returns:
+        Message de confirmation ou None.
+    """
     if not is_open_command(texte):
         return None
 
@@ -66,7 +93,15 @@ def gerer_applications(texte: str) -> str | None:
 
 
 def gerer_calendrier(texte: str) -> str | None:
-    """Détecte et exécute les commandes de calendrier."""
+    """
+    Détecte et exécute les commandes de calendrier.
+
+    Args:
+        texte: Phrase de l'utilisateur.
+
+    Returns:
+        Résumé des événements ou None.
+    """
     # Ne pas intercepter les questions météo
     if any(mot in texte.lower() for mot in ["météo", "meteo", "température", "temps qu'il fait"]):
         return None
@@ -84,17 +119,33 @@ def gerer_calendrier(texte: str) -> str | None:
 
 
 def repondre(texte: str) -> str:
-    """Génère une réponse via Ollama, avec recherche web et commandes système si nécessaire."""
+    """
+    Génère une réponse à partir de la phrase de l'utilisateur.
+
+    Ordre de traitement :
+    1. Commandes système (volume, applications, calendrier)
+    2. Recherche web si nécessaire
+    3. Réponse du LLM local (Ollama)
+
+    Args:
+        texte: Phrase transcrite.
+
+    Returns:
+        Réponse textuelle à prononcer.
+    """
+    # Commandes de volume
     reponse_volume = gerer_volume(texte)
     if reponse_volume:
         print(f"[Volume] {reponse_volume}")
         return reponse_volume
 
+    # Commandes d'applications
     reponse_app = gerer_applications(texte)
     if reponse_app:
         print(f"[Apps] {reponse_app}")
         return reponse_app
 
+    # Commandes de calendrier
     reponse_cal = gerer_calendrier(texte)
     if reponse_cal:
         print(f"[Calendrier] {reponse_cal}")
@@ -106,6 +157,7 @@ def repondre(texte: str) -> str:
     date_str = maintenant.strftime("%A %d %B %Y")
     heure_str = maintenant.strftime("%H:%M")
 
+    # Recherche web
     contexte_web = ""
     if a_besoin_internet(texte):
         requete_propre = nettoyer_requete(texte)
@@ -153,6 +205,7 @@ def repondre(texte: str) -> str:
         reponse = response["message"]["content"].strip()
         print(f"[DEBUG brut] {reponse}")
 
+        # Nettoyage des balises de réflexion éventuelles
         reponse = re.sub(r"<think>.*?</think>", "", reponse, flags=re.DOTALL | re.IGNORECASE)
         reponse = re.sub(r"Thinking\.\.\..*?(done thinking\.|$)", "", reponse, flags=re.DOTALL | re.IGNORECASE)
         reponse = reponse.strip()
