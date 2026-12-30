@@ -54,17 +54,28 @@ def _download_model(lang: str) -> bool:
 
 
 def _detect_language(text: str) -> str:
-    """Détecte si le texte est majoritairement anglais."""
-    # Mots anglais courants
-    english_words = {
+    """
+    Détecte si le texte contient suffisamment d'anglais pour utiliser la voix anglaise.
+
+    Plus sensible pour les mails et contenus mixtes.
+    """
+    english_indicators = [
         "the", "and", "is", "in", "to", "of", "for", "with", "on", "at",
-        "this", "that", "from", "your", "you", "are", "have", "not", "be"
-    }
+        "this", "that", "from", "your", "you", "are", "have", "not", "be",
+        "our", "sale", "runs", "through", "new", "year", "eve", "receipt",
+        "games", "epic", "nintendo"
+    ]
+
     words = re.findall(r"\b\w+\b", text.lower())
     if not words:
         return "fr"
-    english_count = sum(1 for w in words if w in english_words)
-    return "en" if english_count / len(words) > 0.25 else "fr"
+
+    english_count = sum(1 for w in words if w in english_indicators)
+
+    # Seuil plus bas pour détecter l'anglais même dans un texte mixte
+    if english_count >= 3 or (english_count / len(words) > 0.15):
+        return "en"
+    return "fr"
 
 
 def _preprocess_text(text: str) -> str:
