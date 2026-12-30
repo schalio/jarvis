@@ -8,6 +8,7 @@ import asyncio
 import uuid
 import os
 import wave
+import numpy as np
 from jarvis.audio import play_audio_file
 from jarvis.utils import nettoyer_pour_voix
 from config import TTS_VOICE
@@ -21,7 +22,7 @@ except ImportError:
     PIPER_AVAILABLE = False
     print("[TTS] Piper non installé, utilisation d'edge-tts")
 
-# Chemin du modèle Siwis (sera téléchargé si absent)
+# Chemin du modèle Siwis
 PIPER_MODEL = "fr_FR-siwis-medium.onnx"
 PIPER_CONFIG = "fr_FR-siwis-medium.onnx.json"
 
@@ -59,8 +60,18 @@ def _speak_piper(text: str):
         voice = PiperVoice.load(PIPER_MODEL, config_path=PIPER_CONFIG)
         wav_path = f"jarvis_{uuid.uuid4().hex[:8]}.wav"
 
+        # Génère les samples audio
+        audio_stream = voice.synthesize_stream_raw(text)
+        audio_bytes = b"".join(audio_stream)
+
+        # Convertit en tableau numpy puis écrit le WAV correctement
+        audio_array = np.frombuffer(audio_bytes, dtype=np.int16)
+
         with wave.open(wav_path, "wb") as wav_file:
-            voice.synthesize(text, wav_file)
+            wav_file.setnchannels(1)
+            wav_file.setsampwidth(2)
+            wav_file.setframerate(voice.config.sample_rate)
+            wav_file.writeframes(audio_array.tobytes())
 
         play_audio_file(wav_path)
     except Exception as e:
