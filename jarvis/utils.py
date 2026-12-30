@@ -54,14 +54,16 @@ def nettoyer_pour_voix(texte: str) -> str:
     texte = texte.replace("°", " degrés ")
     texte = texte.replace("%", " pour cent ")
 
-    # Heures
+    # Heures (singulier pour éviter les liaisons)
     texte = re.sub(r"\b00:00\b", "minuit", texte)
     texte = re.sub(r"\b0h00\b", "minuit", texte)
-    texte = re.sub(r"(\d{1,2}):00\b", r"\1 heures", texte)
-    texte = re.sub(r"(\d{1,2})h00\b", r"\1 heures", texte)
-    texte = re.sub(r"(\d{1,2})h(\d{2})", r"\1 heures \2", texte)
-    texte = re.sub(r"(\d{1,2})h(?!\d)", r"\1 heures", texte)
-    texte = re.sub(r"(\d{1,2}):(\d{2})", r"\1 heures \2", texte)
+    texte = re.sub(r"(\d{1,2}):00\b", r"\1 heure", texte)
+    texte = re.sub(r"(\d{1,2})h00\b", r"\1 heure", texte)
+    texte = re.sub(r"(\d{1,2})h(\d{2})", r"\1 heure \2", texte)
+    texte = re.sub(r"(\d{1,2})h(?!\d)", r"\1 heure", texte)
+    texte = re.sub(r"(\d{1,2}):(\d{2})", r"\1 heure \2", texte)
+    # 16 h 40 → 16 heure 40
+    texte = re.sub(r"(\d{1,2})\s*h\s*(\d{2})", r"\1 heure \2", texte)
 
     # Dates
     texte = re.sub(r"\b01\b", "premier", texte)
