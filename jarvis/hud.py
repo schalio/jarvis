@@ -4,7 +4,7 @@ Interface graphique (HUD) de Jarvis.
 Affiche une petite fenêtre always-on-top avec :
 - Date stylisée (haut gauche, dans un cercle animé)
 - Heure actuelle
-- Statut de Jarvis
+- Statut de Jarvis (avec couleur selon l'état)
 - Prochain événement du calendrier (sur 2 lignes)
 - Volume système
 - Météo avec icône
@@ -19,12 +19,24 @@ from datetime import datetime
 from jarvis.weather import get_weather
 
 # État partagé
-status = "En écoute..."
+status = "Initialisation..."
 next_event = "Aucun événement"
 volume_level = 50
 weather_data = {"temp": "--", "icon": "cloud"}
 running = True
 hud_thread = None
+
+# Couleurs par statut
+STATUS_COLORS = {
+    "En écoute...": (0, 255, 255),      # Cyan
+    "Je t'écoute...": (0, 255, 150),     # Vert
+    "Transcription...": (255, 200, 0),   # Jaune
+    "Réflexion...": (255, 140, 0),       # Orange
+    "Réponse...": (200, 100, 255),      # Violet
+    "Rien compris": (255, 80, 80),       # Rouge
+    "Au revoir": (150, 150, 150),        # Gris
+    "Erreur": (255, 50, 50),             # Rouge vif
+}
 
 # Noms français
 MOIS = ["", "janvier", "février", "mars", "avril", "mai", "juin",
@@ -151,7 +163,7 @@ def run_hud():
         date_angle = 0
         pulse = 0
 
-        # Particules flottantes (angle initial, rayon, vitesse)
+        # Particules flottantes
         particles = [
             (0, 95, 0.4),
             (45, 100, 0.25),
@@ -205,7 +217,7 @@ def run_hud():
             # Cercle interne
             pygame.draw.circle(screen, cyan_dim, center, inner_pulse, 1)
 
-            # Cercle pointillé (segments)
+            # Cercle pointillé
             for i in range(12):
                 a = math.radians(i * 30 + angle * 0.5)
                 x1 = center[0] + int(58 * math.cos(a))
@@ -214,58 +226,55 @@ def run_hud():
                 y2 = center[1] + int(62 * math.sin(a))
                 pygame.draw.line(screen, cyan_faint, (x1, y1), (x2, y2), 2)
 
-            # Arcs tournants principaux
+            # Arcs tournants
             arc_rect = pygame.Rect(center[0] - 85, center[1] - 85, 170, 170)
             pygame.draw.arc(screen, cyan, arc_rect, math.radians(angle), math.radians(angle + 70), 3)
             pygame.draw.arc(screen, cyan, arc_rect, math.radians(angle + 180), math.radians(angle + 250), 3)
 
-            # Arcs secondaires (sens inverse)
             arc_rect2 = pygame.Rect(center[0] - 75, center[1] - 75, 150, 150)
             pygame.draw.arc(screen, cyan_dim, arc_rect2, math.radians(angle2), math.radians(angle2 + 50), 2)
             pygame.draw.arc(screen, cyan_dim, arc_rect2, math.radians(angle2 + 160), math.radians(angle2 + 210), 2)
 
-            # === Date stylisée (haut gauche) ===
+            # === Date stylisée ===
             now = datetime.now()
             date_center = (60, 60)
             date_radius = 40
 
-            # Cercle de la date avec arc animé
             date_rect = pygame.Rect(date_center[0] - date_radius, date_center[1] - date_radius,
                                     date_radius * 2, date_radius * 2)
             pygame.draw.arc(screen, cyan, date_rect, math.radians(date_angle), math.radians(date_angle + 280), 2)
             pygame.draw.circle(screen, cyan_dim, date_center, date_radius - 8, 1)
 
-            # Mois (au-dessus du numéro, bien à l'intérieur)
             mois = MOIS[now.month]
             mois_surf = font_month.render(mois, True, cyan_dim)
             screen.blit(mois_surf, (date_center[0] - mois_surf.get_width() // 2, date_center[1] - 22))
 
-            # Numéro du jour (centre, gras)
             jour_num = str(now.day)
             jour_surf = font_day.render(jour_num, True, cyan)
             screen.blit(jour_surf, (date_center[0] - jour_surf.get_width() // 2, date_center[1] - 6))
 
-            # Heure (centre principal)
+            # Heure
             heure = now.strftime("%H:%M:%S")
             time_surf = font_big.render(heure, True, cyan)
             screen.blit(time_surf, (center[0] - time_surf.get_width() // 2, center[1] - 16))
 
-            # Statut
-            status_surf = font_small.render(status, True, cyan)
+            # Statut avec couleur
+            status_color = STATUS_COLORS.get(status, cyan)
+            status_surf = font_small.render(status, True, status_color)
             screen.blit(status_surf, (width // 2 - status_surf.get_width() // 2, 255))
 
             # Titre
             label = font_small.render("JARVIS", True, cyan)
             screen.blit(label, (width // 2 - label.get_width() // 2, 25))
 
-            # Météo (haut droite)
+            # Météo
             temp = weather_data.get("temp", "--")
             icon = weather_data.get("icon", "cloud")
             _draw_weather_icon(screen, icon, width - 70, 35, cyan)
             temp_surf = font_small.render(f"{temp}°", True, cyan)
             screen.blit(temp_surf, (width - 45, 26))
 
-            # Prochain événement sur 2 lignes
+            # Prochain événement
             if ", " in next_event:
                 when_part, title_part = next_event.split(", ", 1)
             else:
@@ -282,7 +291,7 @@ def run_hud():
                 title_surf = font_tiny.render(title_display, True, cyan)
                 screen.blit(title_surf, (15, height - 30))
 
-            # Volume (bas droite)
+            # Volume
             vol_text = f"Vol {volume_level}%"
             vol_surf = font_tiny.render(vol_text, True, cyan)
             screen.blit(vol_surf, (width - vol_surf.get_width() - 15, height - 30))
