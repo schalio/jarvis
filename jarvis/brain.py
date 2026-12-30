@@ -110,13 +110,15 @@ def gerer_calendrier(texte: str) -> str | None:
     Returns:
         Résumé des événements ou None.
     """
-    if any(mot in texte.lower() for mot in ["météo", "meteo", "température", "temps qu'il fait"]):
+    t = texte.lower()
+
+    # Ne pas intercepter les questions météo
+    if any(mot in t for mot in ["météo", "meteo", "température", "temps qu'il fait", "quel temps"]):
         return None
 
     if not is_calendar_command(texte):
         return None
 
-    t = texte.lower()
     if "demain" in t:
         return get_events(days=2)
     elif "semaine" in t or "cette semaine" in t:
@@ -141,7 +143,7 @@ def gerer_mails(texte: str) -> str | None:
     t = texte.lower()
 
     # Demande de lecture des derniers mails
-    if any(mot in t for mot in ["lis", "lire", "dernier", "derniers", "résumé", "resume"]):
+    if any(mot in t for mot in ["lis", "lire", "dernier", "derniers", "résumé", "resume", "lisez"]):
         return get_recent_unread(max_results=3)
 
     # Par défaut : nombre de non lus
