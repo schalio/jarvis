@@ -54,12 +54,16 @@ def _download_model(lang: str) -> bool:
 
 
 def _detect_language(text: str) -> str:
-    """Détecte si le texte est majoritairement anglais."""
+    """
+    Détecte si le texte est majoritairement anglais.
+
+    Ignore les noms de marques connus pour éviter les faux positifs.
+    """
+    # Mots anglais courants (sans les noms de marques)
     english_indicators = [
         "the", "and", "is", "in", "to", "of", "for", "with", "on", "at",
         "this", "that", "from", "your", "you", "are", "have", "not", "be",
-        "our", "sale", "runs", "through", "new", "year", "eve", "receipt",
-        "games", "epic", "nintendo"
+        "our", "sale", "runs", "through", "new", "year", "eve", "receipt"
     ]
 
     words = re.findall(r"\b\w+\b", text.lower())
@@ -68,7 +72,8 @@ def _detect_language(text: str) -> str:
 
     english_count = sum(1 for w in words if w in english_indicators)
 
-    if english_count >= 3 or (english_count / len(words) > 0.18):
+    # Seuil un peu plus élevé pour éviter les faux positifs sur les noms propres
+    if english_count >= 4 or (english_count / len(words) > 0.22):
         return "en"
     return "fr"
 
@@ -83,7 +88,6 @@ def _split_emails(text: str) -> list:
     Returns:
         Liste de segments.
     """
-    # Découpe sur ". De "
     parts = re.split(r"\.\s*De ", text)
     segments = []
     for i, part in enumerate(parts):
@@ -139,7 +143,6 @@ def _speak_piper(text: str):
     Args:
         text: Texte à synthétiser.
     """
-    # Si ça ressemble à une liste de mails, on traite segment par segment
     if text.count("De ") >= 2 and ". De " in text:
         segments = _split_emails(text)
         for segment in segments:
