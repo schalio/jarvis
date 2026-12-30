@@ -2,7 +2,7 @@
 Interface graphique (HUD) de Jarvis.
 
 Affiche une petite fenêtre always-on-top avec :
-- Date stylisée (haut gauche, dans un cercle)
+- Date stylisée (haut gauche, dans un cercle animé)
 - Heure actuelle
 - Statut de Jarvis
 - Prochain événement du calendrier (sur 2 lignes)
@@ -29,7 +29,6 @@ hud_thread = None
 # Noms français
 MOIS = ["", "janvier", "février", "mars", "avril", "mai", "juin",
         "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
-JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 
 
 def set_status(new_status: str):
@@ -134,9 +133,8 @@ def run_hud():
 
         clock = pygame.time.Clock()
         font_big = pygame.font.SysFont("consolas", 32, bold=True)
-        font_day = pygame.font.SysFont("consolas", 28, bold=True)
-        font_month = pygame.font.SysFont("consolas", 11)
-        font_weekday = pygame.font.SysFont("consolas", 12)
+        font_day = pygame.font.SysFont("consolas", 26, bold=True)
+        font_month = pygame.font.SysFont("consolas", 10)
         font_small = pygame.font.SysFont("consolas", 15)
         font_tiny = pygame.font.SysFont("consolas", 13)
 
@@ -150,6 +148,7 @@ def run_hud():
 
         angle = 0
         angle2 = 0
+        date_angle = 0
         pulse = 0
 
         # Particules flottantes (angle initial, rayon, vitesse)
@@ -183,6 +182,7 @@ def run_hud():
 
             angle = (angle + 1.0) % 360
             angle2 = (angle2 - 0.6) % 360
+            date_angle = (date_angle + 0.8) % 360
             pulse = (pulse + 0.03) % (2 * math.pi)
             pulse_radius = 70 + int(5 * math.sin(pulse))
             inner_pulse = 48 + int(2 * math.sin(pulse * 1.5))
@@ -226,27 +226,24 @@ def run_hud():
 
             # === Date stylisée (haut gauche) ===
             now = datetime.now()
-            date_center = (55, 55)
-            date_radius = 32
+            date_center = (60, 60)
+            date_radius = 40
 
-            # Cercle de la date
-            pygame.draw.circle(screen, cyan, date_center, date_radius, 2)
-            pygame.draw.circle(screen, cyan_dim, date_center, date_radius - 6, 1)
+            # Cercle de la date avec arc animé
+            date_rect = pygame.Rect(date_center[0] - date_radius, date_center[1] - date_radius,
+                                    date_radius * 2, date_radius * 2)
+            pygame.draw.arc(screen, cyan, date_rect, math.radians(date_angle), math.radians(date_angle + 280), 2)
+            pygame.draw.circle(screen, cyan_dim, date_center, date_radius - 8, 1)
 
-            # Mois (au-dessus du numéro)
+            # Mois (au-dessus du numéro, bien à l'intérieur)
             mois = MOIS[now.month]
             mois_surf = font_month.render(mois, True, cyan_dim)
-            screen.blit(mois_surf, (date_center[0] - mois_surf.get_width() // 2, date_center[1] - 18))
+            screen.blit(mois_surf, (date_center[0] - mois_surf.get_width() // 2, date_center[1] - 22))
 
             # Numéro du jour (centre, gras)
             jour_num = str(now.day)
             jour_surf = font_day.render(jour_num, True, cyan)
-            screen.blit(jour_surf, (date_center[0] - jour_surf.get_width() // 2, date_center[1] - 8))
-
-            # Jour de la semaine (texte à droite, haut)
-            weekday = JOURS[now.weekday()]
-            weekday_surf = font_weekday.render(weekday, True, cyan)
-            screen.blit(weekday_surf, (date_center[0] + date_radius + 8, date_center[1] - 22))
+            screen.blit(jour_surf, (date_center[0] - jour_surf.get_width() // 2, date_center[1] - 6))
 
             # Heure (centre principal)
             heure = now.strftime("%H:%M:%S")
