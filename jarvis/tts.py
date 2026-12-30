@@ -13,7 +13,7 @@ import os
 import wave
 import numpy as np
 import re
-from jarvis.audio import play_audio_file
+import sounddevice as sd
 from jarvis.utils import nettoyer_pour_voix
 from config import TTS_VOICE
 
@@ -54,12 +54,7 @@ def _download_model(lang: str) -> bool:
 
 
 def _detect_language(text: str) -> str:
-    """
-    Détecte si le texte est majoritairement anglais.
-
-    Ignore les noms de marques connus pour éviter les faux positifs.
-    """
-    # Mots anglais courants (sans les noms de marques)
+    """Détecte si le texte est majoritairement anglais."""
     english_indicators = [
         "the", "and", "is", "in", "to", "of", "for", "with", "on", "at",
         "this", "that", "from", "your", "you", "are", "have", "not", "be",
@@ -72,22 +67,13 @@ def _detect_language(text: str) -> str:
 
     english_count = sum(1 for w in words if w in english_indicators)
 
-    # Seuil un peu plus élevé pour éviter les faux positifs sur les noms propres
     if english_count >= 4 or (english_count / len(words) > 0.22):
         return "en"
     return "fr"
 
 
 def _split_emails(text: str) -> list:
-    """
-    Découpe une réponse de mails en segments individuels.
-
-    Args:
-        text: Texte contenant plusieurs mails.
-
-    Returns:
-        Liste de segments.
-    """
+    """Découpe une réponse de mails en segments individuels."""
     parts = re.split(r"\.\s*De ", text)
     segments = []
     for i, part in enumerate(parts):
@@ -98,8 +84,17 @@ def _split_emails(text: str) -> list:
     return [s for s in segments if s]
 
 
+def _play_audio_array(audio: np.ndarray, sample_rate: int = 22050):
+    """Joue un tableau numpy directement avec sounddevice."""
+    try:
+        sd.play(audio, sample_rate)
+        sd.wait()
+    except Exception as e:
+        print(f"[TTS] Erreur de lecture : {e}")
+
+
 def _speak_piper_segment(text: str, lang: str):
-    """Synthétise un segment avec la voix appropriée."""
+    """Synthétise un segment et le joue directement."""
     if not _download_model(lang):
         _speak_edge(text)
         return
@@ -108,7 +103,6 @@ def _speak_piper_segment(text: str, lang: str):
 
     try:
         voice = PiperVoice.load(model, config_path=config)
-        wav_path = f"jarvis_{uuid.uuid4().hex[:8]}.wav"
 
         audio_chunks = []
         for chunk in voice.synthesize(text):
@@ -123,26 +117,16 @@ def _speak_piper_segment(text: str, lang: str):
         audio_bytes = b"".join(audio_chunks)
         audio_array = np.frombuffer(audio_bytes, dtype=np.int16)
 
-        with wave.open(wav_path, "wb") as wav_file:
-            wav_file.setnchannels(1)
-            wav_file.setsampwidth(2)
-            wav_file.setframerate(22050)
-            wav_file.writeframes(audio_array.tobytes())
-
         print(f"[TTS] Voix {lang.upper()} utilisée")
-        play_audio_file(wav_path)
+        _play_audio_array(audio_array, 22050)
+
     except Exception as e:
         print(f"[TTS] Erreur Piper : {e}")
         _speak_edge(text)
 
 
 def _speak_piper(text: str):
-    """
-    Synthétise avec Piper, en basculant la voix si besoin (mails mixtes).
-
-    Args:
-        text: Texte à synthétiser.
-    """
+    """Synthétise avec Piper."""
     if text.count("De ") >= 2 and ". De " in text:
         segments = _split_emails(text)
         for segment in segments:
@@ -156,6 +140,7 @@ def _speak_piper(text: str):
 async def _generate_edge(text: str):
     """Génère l'audio avec edge-tts."""
     import edge_tts
+    from jarvis.audio import play_audio_file
     mp3_path = f"jarvis_{uuid.uuid4().hex[:8]}.mp3"
     communicate = edge_tts.Communicate(text, TTS_VOICE)
     await communicate.save(mp3_path)
