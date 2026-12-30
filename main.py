@@ -12,7 +12,7 @@ Boucle principale :
 
 from jarvis.wakeword import wait_for_wakeword
 from jarvis.audio import record_command
-from jarvis.stt import transcribe
+from jarvis.stt import transcribe, load_model
 from jarvis.brain import repondre
 from jarvis.tts import speak
 from jarvis.hud import start_hud, set_status, stop_hud, set_volume_display, set_next_event, set_weather
@@ -69,8 +69,13 @@ def main():
     print("Dis 'Hey Jarvis, au revoir' pour quitter.")
 
     start_hud()
-    set_status("En écoute...")
+    set_status("Initialisation...")
     update_hud_info()
+
+    # Charge Whisper avant de passer en écoute
+    print("Chargement de Whisper...")
+    load_model()
+    print("Whisper prêt.")
 
     premiere_reponse = True
 
@@ -86,7 +91,7 @@ def main():
                 set_status("Je t'écoute...")
                 audio = record_command()
                 if audio is None or len(audio) < 8000:
-                    set_status("Trop court")
+                    set_status("Rien compris")
                     continue
 
                 set_status("Transcription...")
@@ -113,7 +118,6 @@ def main():
                 print(f"Jarvis : {reply}\n")
                 set_status("Réponse...")
                 speak(reply)
-                set_status("En écoute...")
 
             except KeyboardInterrupt:
                 print("\nArrêt.")
