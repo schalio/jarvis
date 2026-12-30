@@ -55,7 +55,6 @@ def nettoyer_pour_voix(texte: str) -> str:
     texte = texte.replace("%", " pour cent ")
 
     # Heures
-    # 20:00 → 20 heures, 00:00 → minuit, 8h24 → 8 heures 24
     texte = re.sub(r"\b00:00\b", "minuit", texte)
     texte = re.sub(r"\b0h00\b", "minuit", texte)
     texte = re.sub(r"(\d{1,2}):00\b", r"\1 heures", texte)
@@ -64,7 +63,7 @@ def nettoyer_pour_voix(texte: str) -> str:
     texte = re.sub(r"(\d{1,2})h(?!\d)", r"\1 heures", texte)
     texte = re.sub(r"(\d{1,2}):(\d{2})", r"\1 heures \2", texte)
 
-    # Dates : 01 janvier → premier janvier, 02 → deux, etc. (seulement en début de jour)
+    # Dates
     texte = re.sub(r"\b01\b", "premier", texte)
     texte = re.sub(r"\b0(\d)\b", r"\1", texte)
 
@@ -111,11 +110,17 @@ def nettoyer_requete(texte: str) -> str:
         "quel est", "quelle est", "quels sont", "quelles sont",
         "c'est quoi", "qu'est-ce que", "qu'est ce que",
         "peux-tu", "peux tu", "pourrais-tu", "pourrais tu",
-        "s'il te plaît", "s'il vous plaît", "stp", "svp"
+        "s'il te plaît", "s'il vous plaît", "stp", "svp",
+        "fait-il", "fait il"
     ]
 
     for mot in a_supprimer:
         texte = texte.replace(mot, "")
+
+    # Améliore les requêtes météo
+    if any(mot in texte for mot in ["temps", "météo", "meteo"]):
+        texte = texte.replace("quel temps", "météo")
+        texte = texte.replace("temps", "météo")
 
     texte = re.sub(r"[^\w\sàâäéèêëïîôùûüç-]", " ", texte)
     texte = re.sub(r"\s+", " ", texte).strip()
