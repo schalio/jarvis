@@ -2,7 +2,7 @@
 Interface graphique (HUD) de Jarvis.
 
 Affiche une petite fenêtre always-on-top avec :
-- Date (haut gauche)
+- Date stylisée (haut gauche, dans un cercle)
 - Heure actuelle
 - Statut de Jarvis
 - Prochain événement du calendrier (sur 2 lignes)
@@ -25,6 +25,11 @@ volume_level = 50
 weather_data = {"temp": "--", "icon": "cloud"}
 running = True
 hud_thread = None
+
+# Noms français
+MOIS = ["", "janvier", "février", "mars", "avril", "mai", "juin",
+        "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
+JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 
 
 def set_status(new_status: str):
@@ -129,6 +134,9 @@ def run_hud():
 
         clock = pygame.time.Clock()
         font_big = pygame.font.SysFont("consolas", 32, bold=True)
+        font_day = pygame.font.SysFont("consolas", 28, bold=True)
+        font_month = pygame.font.SysFont("consolas", 11)
+        font_weekday = pygame.font.SysFont("consolas", 12)
         font_small = pygame.font.SysFont("consolas", 15)
         font_tiny = pygame.font.SysFont("consolas", 13)
 
@@ -216,14 +224,33 @@ def run_hud():
             pygame.draw.arc(screen, cyan_dim, arc_rect2, math.radians(angle2), math.radians(angle2 + 50), 2)
             pygame.draw.arc(screen, cyan_dim, arc_rect2, math.radians(angle2 + 160), math.radians(angle2 + 210), 2)
 
-            # Date (haut gauche)
-            date_str = datetime.now().strftime("%d %b %Y").upper()
-            date_surf = font_tiny.render(date_str, True, cyan_dim)
-            screen.blit(date_surf, (15, 20))
+            # === Date stylisée (haut gauche) ===
+            now = datetime.now()
+            date_center = (55, 55)
+            date_radius = 32
 
-            # Heure
-            now = datetime.now().strftime("%H:%M:%S")
-            time_surf = font_big.render(now, True, cyan)
+            # Cercle de la date
+            pygame.draw.circle(screen, cyan, date_center, date_radius, 2)
+            pygame.draw.circle(screen, cyan_dim, date_center, date_radius - 6, 1)
+
+            # Mois (au-dessus du numéro)
+            mois = MOIS[now.month]
+            mois_surf = font_month.render(mois, True, cyan_dim)
+            screen.blit(mois_surf, (date_center[0] - mois_surf.get_width() // 2, date_center[1] - 18))
+
+            # Numéro du jour (centre, gras)
+            jour_num = str(now.day)
+            jour_surf = font_day.render(jour_num, True, cyan)
+            screen.blit(jour_surf, (date_center[0] - jour_surf.get_width() // 2, date_center[1] - 8))
+
+            # Jour de la semaine (texte à droite, haut)
+            weekday = JOURS[now.weekday()]
+            weekday_surf = font_weekday.render(weekday, True, cyan)
+            screen.blit(weekday_surf, (date_center[0] + date_radius + 8, date_center[1] - 22))
+
+            # Heure (centre principal)
+            heure = now.strftime("%H:%M:%S")
+            time_surf = font_big.render(heure, True, cyan)
             screen.blit(time_surf, (center[0] - time_surf.get_width() // 2, center[1] - 16))
 
             # Statut
