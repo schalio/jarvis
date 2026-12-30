@@ -54,9 +54,7 @@ def _download_model(lang: str) -> bool:
 
 
 def _detect_language(text: str) -> str:
-    """
-    Détecte si le texte contient suffisamment d'anglais.
-    """
+    """Détecte si le texte est majoritairement anglais."""
     english_indicators = [
         "the", "and", "is", "in", "to", "of", "for", "with", "on", "at",
         "this", "that", "from", "your", "you", "are", "have", "not", "be",
@@ -70,34 +68,34 @@ def _detect_language(text: str) -> str:
 
     english_count = sum(1 for w in words if w in english_indicators)
 
-    if english_count >= 4 or (english_count / len(words) > 0.2):
+    if english_count >= 3 or (english_count / len(words) > 0.18):
         return "en"
     return "fr"
 
 
-def _preprocess_text(text: str) -> str:
-    """Nettoie le texte pour une meilleure prononciation."""
-    # Températures
-    text = text.replace("°C", " degrés Celsius")
-    text = text.replace("°c", " degrés Celsius")
-    text = text.replace("°", " degrés")
-
-    # Unités
-    text = text.replace("km/h", " kilomètres heure")
-    text = text.replace("km / h", " kilomètres heure")
-    text = text.replace("%", " pour cent")
-
-    return text
-
-
-def _speak_piper(text: str):
+def _split_emails(text: str) -> list:
     """
-    Synthétise avec Piper (Siwis ou Lessac selon la langue).
+    Découpe une réponse de mails en segments individuels.
 
     Args:
-        text: Texte à synthétiser.
+        text: Texte contenant plusieurs mails.
+
+    Returns:
+        Liste de segments.
     """
-    lang = _detect_language(text)
+    # Découpe sur ". De "
+    parts = re.split(r"\.\s*De ", text)
+    segments = []
+    for i, part in enumerate(parts):
+        if i == 0:
+            segments.append(part.strip())
+        else:
+            segments.append("De " + part.strip())
+    return [s for s in segments if s]
+
+
+def _speak_piper_segment(text: str, lang: str):
+    """Synthétise un segment avec la voix appropriée."""
     if not _download_model(lang):
         _speak_edge(text)
         return
@@ -134,6 +132,24 @@ def _speak_piper(text: str):
         _speak_edge(text)
 
 
+def _speak_piper(text: str):
+    """
+    Synthétise avec Piper, en basculant la voix si besoin (mails mixtes).
+
+    Args:
+        text: Texte à synthétiser.
+    """
+    # Si ça ressemble à une liste de mails, on traite segment par segment
+    if text.count("De ") >= 2 and ". De " in text:
+        segments = _split_emails(text)
+        for segment in segments:
+            lang = _detect_language(segment)
+            _speak_piper_segment(segment, lang)
+    else:
+        lang = _detect_language(text)
+        _speak_piper_segment(text, lang)
+
+
 async def _generate_edge(text: str):
     """Génère l'audio avec edge-tts."""
     import edge_tts
@@ -160,7 +176,7 @@ def speak(text: str):
     if not text:
         return
 
-    texte_propre = _preprocess_text(nettoyer_pour_voix(text))
+    texte_propre = nettoyer_pour_voix(text)
 
     if PIPER_AVAILABLE:
         _speak_piper(texte_propre)
