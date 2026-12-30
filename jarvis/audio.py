@@ -25,7 +25,7 @@ MAX_RECORDING = 15      # secondes max
 def _ensure_mixer():
     """S'assure que le mixer pygame est initialisé."""
     if not pygame.mixer.get_init():
-        pygame.mixer.init()
+        pygame.mixer.init(frequency=22050, size=-16, channels=1, buffer=512)
 
 
 def record_command() -> np.ndarray | None:
@@ -84,24 +84,26 @@ def record_command() -> np.ndarray | None:
 
 def play_audio_file(path: str):
     """
-    Joue un fichier audio avec pygame et le supprime ensuite.
+    Joue un fichier audio avec pygame (Sound) et le supprime ensuite.
+
+    Utilise Sound plutôt que music pour une libération plus rapide.
 
     Args:
         path: Chemin du fichier audio à jouer.
     """
     try:
         _ensure_mixer()
-        pygame.mixer.music.load(path)
-        pygame.mixer.music.play()
-        while pygame.mixer.music.get_busy():
-            pygame.time.wait(100)
+        sound = pygame.mixer.Sound(path)
+        channel = sound.play()
+
+        # Attend la fin de la lecture avec un timeout de sécurité
+        start = time.time()
+        while channel.get_busy() and (time.time() - start) < 30:
+            pygame.time.wait(50)
+
     except Exception as e:
         print(f"[Audio] Erreur de lecture : {e}")
     finally:
-        try:
-            pygame.mixer.music.unload()
-        except Exception:
-            pass
         try:
             os.remove(path)
         except OSError:
