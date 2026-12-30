@@ -46,8 +46,7 @@ def nettoyer_pour_voix(texte: str) -> str:
     # Plages de nombres (20-25 → 20 à 25)
     texte = re.sub(r"(\d+)\s*-\s*(\d+)", r"\1 à \2", texte)
 
-    # Unités (avant le remplacement général de /)
-    # On utilise le singulier pour éviter la liaison "zheure"
+    # Unités
     texte = texte.replace("km/h", " kilomètre heure ")
     texte = texte.replace("km / h", " kilomètre heure ")
     texte = texte.replace("°C", " degrés Celsius ")
@@ -55,12 +54,18 @@ def nettoyer_pour_voix(texte: str) -> str:
     texte = texte.replace("°", " degrés ")
     texte = texte.replace("%", " pour cent ")
 
-    # Heures (8h24 → 8 heures 24, 20:00 → 20 heures)
+    # Heures
+    # 20:00 → 20 heures, 00:00 → minuit, 8h24 → 8 heures 24
+    texte = re.sub(r"\b00:00\b", "minuit", texte)
+    texte = re.sub(r"\b0h00\b", "minuit", texte)
+    texte = re.sub(r"(\d{1,2}):00\b", r"\1 heures", texte)
+    texte = re.sub(r"(\d{1,2})h00\b", r"\1 heures", texte)
     texte = re.sub(r"(\d{1,2})h(\d{2})", r"\1 heures \2", texte)
     texte = re.sub(r"(\d{1,2})h(?!\d)", r"\1 heures", texte)
     texte = re.sub(r"(\d{1,2}):(\d{2})", r"\1 heures \2", texte)
 
-    # Dates avec zéro inutile (01 janvier → 1 janvier)
+    # Dates : 01 janvier → premier janvier, 02 → deux, etc. (seulement en début de jour)
+    texte = re.sub(r"\b01\b", "premier", texte)
     texte = re.sub(r"\b0(\d)\b", r"\1", texte)
 
     # Puissances
@@ -74,7 +79,7 @@ def nettoyer_pour_voix(texte: str) -> str:
     texte = texte.replace("√", "racine carrée de ")
     texte = re.sub(r"racine carrée de \(", "racine carrée de ", texte)
 
-    # Symboles mathématiques (après les unités)
+    # Symboles mathématiques
     texte = texte.replace("≈", " environ ")
     texte = texte.replace("=", " égale ")
     texte = texte.replace("+", " plus ")
