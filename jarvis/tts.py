@@ -1,7 +1,10 @@
 """
 Module de synthèse vocale pour Jarvis.
 
-Teste Piper TTS (local, voix française Siwis) avec repli sur edge-tts.
+Utilise Piper TTS en local :
+- Siwis pour le français
+- Lessac pour l'anglais
+Repli sur edge-tts si Piper n'est pas disponible.
 """
 
 import asyncio
@@ -9,6 +12,7 @@ import uuid
 import os
 import wave
 import numpy as np
+import re
 from jarvis.audio import play_audio_file
 from jarvis.utils import nettoyer_pour_voix
 from config import TTS_VOICE
@@ -22,45 +26,73 @@ except ImportError:
     PIPER_AVAILABLE = False
     print("[TTS] Piper non installé, utilisation d'edge-tts")
 
-# Chemin du modèle Siwis
-PIPER_MODEL = "fr_FR-siwis-medium.onnx"
-PIPER_CONFIG = "fr_FR-siwis-medium.onnx.json"
+# Modèles
+MODELS = {
+    "fr": ("fr_FR-siwis-medium.onnx", "fr_FR-siwis-medium.onnx.json",
+           "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/"),
+    "en": ("en_US-lessac-medium.onnx", "en_US-lessac-medium.onnx.json",
+           "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/"),
+}
 
 
-def _download_piper_model():
-    """Télécharge le modèle Siwis si nécessaire."""
-    if os.path.exists(PIPER_MODEL) and os.path.exists(PIPER_CONFIG):
+def _download_model(lang: str) -> bool:
+    """Télécharge le modèle si nécessaire."""
+    model, config, base_url = MODELS[lang]
+    if os.path.exists(model) and os.path.exists(config):
         return True
 
-    print("[TTS] Téléchargement du modèle Piper Siwis...")
+    print(f"[TTS] Téléchargement du modèle {lang}...")
     try:
         import urllib.request
-        base_url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/"
-        urllib.request.urlretrieve(base_url + PIPER_MODEL, PIPER_MODEL)
-        urllib.request.urlretrieve(base_url + PIPER_CONFIG, PIPER_CONFIG)
-        print("[TTS] Modèle téléchargé.")
+        urllib.request.urlretrieve(base_url + model, model)
+        urllib.request.urlretrieve(base_url + config, config)
+        print(f"[TTS] Modèle {lang} téléchargé.")
         return True
     except Exception as e:
-        print(f"[TTS] Erreur de téléchargement : {e}")
+        print(f"[TTS] Erreur de téléchargement ({lang}) : {e}")
         return False
+
+
+def _detect_language(text: str) -> str:
+    """Détecte si le texte est majoritairement anglais."""
+    # Mots anglais courants
+    english_words = {
+        "the", "and", "is", "in", "to", "of", "for", "with", "on", "at",
+        "this", "that", "from", "your", "you", "are", "have", "not", "be"
+    }
+    words = re.findall(r"\b\w+\b", text.lower())
+    if not words:
+        return "fr"
+    english_count = sum(1 for w in words if w in english_words)
+    return "en" if english_count / len(words) > 0.25 else "fr"
+
+
+def _preprocess_text(text: str) -> str:
+    """Nettoie le texte pour une meilleure prononciation."""
+    text = text.replace("°C", " degrés Celsius")
+    text = text.replace("°c", " degrés Celsius")
+    text = text.replace("°", " degrés")
+    return text
 
 
 def _speak_piper(text: str):
     """
-    Synthétise avec Piper (voix Siwis).
+    Synthétise avec Piper (Siwis ou Lessac selon la langue).
 
     Args:
         text: Texte à synthétiser.
     """
-    if not _download_piper_model():
+    lang = _detect_language(text)
+    if not _download_model(lang):
         _speak_edge(text)
         return
 
+    model, config, _ = MODELS[lang]
+
     try:
-        voice = PiperVoice.load(PIPER_MODEL, config_path=PIPER_CONFIG)
+        voice = PiperVoice.load(model, config_path=config)
         wav_path = f"jarvis_{uuid.uuid4().hex[:8]}.wav"
 
-        # Récupère les samples audio bruts
         audio_chunks = []
         for chunk in voice.synthesize(text):
             if hasattr(chunk, "audio_int16_bytes"):
@@ -74,13 +106,13 @@ def _speak_piper(text: str):
         audio_bytes = b"".join(audio_chunks)
         audio_array = np.frombuffer(audio_bytes, dtype=np.int16)
 
-        # Écrit le WAV manuellement
         with wave.open(wav_path, "wb") as wav_file:
             wav_file.setnchannels(1)
             wav_file.setsampwidth(2)
             wav_file.setframerate(22050)
             wav_file.writeframes(audio_array.tobytes())
 
+        print(f"[TTS] Voix {lang.upper()} utilisée")
         play_audio_file(wav_path)
     except Exception as e:
         print(f"[TTS] Erreur Piper : {e}")
@@ -105,7 +137,7 @@ def speak(text: str):
     """
     Synthétise et joue le texte.
 
-    Utilise Piper (Siwis) si disponible, sinon edge-tts.
+    Utilise Piper (Siwis/Lessac) si disponible, sinon edge-tts.
 
     Args:
         text: Texte à prononcer.
@@ -113,7 +145,7 @@ def speak(text: str):
     if not text:
         return
 
-    texte_propre = nettoyer_pour_voix(text)
+    texte_propre = _preprocess_text(nettoyer_pour_voix(text))
 
     if PIPER_AVAILABLE:
         _speak_piper(texte_propre)
