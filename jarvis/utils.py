@@ -47,8 +47,9 @@ def nettoyer_pour_voix(texte: str) -> str:
     texte = re.sub(r"(\d+)\s*-\s*(\d+)", r"\1 à \2", texte)
 
     # Unités (avant le remplacement général de /)
-    texte = texte.replace("km/h", " kilomètres heure ")
-    texte = texte.replace("km / h", " kilomètres heure ")
+    # On utilise le singulier pour éviter la liaison "zheure"
+    texte = texte.replace("km/h", " kilomètre heure ")
+    texte = texte.replace("km / h", " kilomètre heure ")
     texte = texte.replace("°C", " degrés Celsius ")
     texte = texte.replace("°c", " degrés Celsius ")
     texte = texte.replace("°", " degrés ")
