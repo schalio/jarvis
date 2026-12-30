@@ -55,9 +55,7 @@ def _download_model(lang: str) -> bool:
 
 def _detect_language(text: str) -> str:
     """
-    Détecte si le texte contient suffisamment d'anglais pour utiliser la voix anglaise.
-
-    Plus sensible pour les mails et contenus mixtes.
+    Détecte si le texte contient suffisamment d'anglais.
     """
     english_indicators = [
         "the", "and", "is", "in", "to", "of", "for", "with", "on", "at",
@@ -72,17 +70,23 @@ def _detect_language(text: str) -> str:
 
     english_count = sum(1 for w in words if w in english_indicators)
 
-    # Seuil plus bas pour détecter l'anglais même dans un texte mixte
-    if english_count >= 3 or (english_count / len(words) > 0.15):
+    if english_count >= 4 or (english_count / len(words) > 0.2):
         return "en"
     return "fr"
 
 
 def _preprocess_text(text: str) -> str:
     """Nettoie le texte pour une meilleure prononciation."""
+    # Températures
     text = text.replace("°C", " degrés Celsius")
     text = text.replace("°c", " degrés Celsius")
     text = text.replace("°", " degrés")
+
+    # Unités
+    text = text.replace("km/h", " kilomètres heure")
+    text = text.replace("km / h", " kilomètres heure")
+    text = text.replace("%", " pour cent")
+
     return text
 
 
