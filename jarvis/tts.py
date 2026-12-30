@@ -60,18 +60,9 @@ def _speak_piper(text: str):
         voice = PiperVoice.load(PIPER_MODEL, config_path=PIPER_CONFIG)
         wav_path = f"jarvis_{uuid.uuid4().hex[:8]}.wav"
 
-        # Génère les samples audio
-        audio_stream = voice.synthesize_stream_raw(text)
-        audio_bytes = b"".join(audio_stream)
-
-        # Convertit en tableau numpy puis écrit le WAV correctement
-        audio_array = np.frombuffer(audio_bytes, dtype=np.int16)
-
+        # Utilise synthesize qui écrit directement dans un fichier wave
         with wave.open(wav_path, "wb") as wav_file:
-            wav_file.setnchannels(1)
-            wav_file.setsampwidth(2)
-            wav_file.setframerate(voice.config.sample_rate)
-            wav_file.writeframes(audio_array.tobytes())
+            voice.synthesize(text, wav_file)
 
         play_audio_file(wav_path)
     except Exception as e:
