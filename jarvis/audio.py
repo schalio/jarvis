@@ -23,19 +23,24 @@ ENERGY_THRESHOLD = 0.02
 SILENCE_DURATION = 1.0  # secondes de silence pour terminer l'enregistrement
 MAX_RECORDING = 15      # secondes max
 
-# Push-to-talk : touche physique à gauche du 1
-PTT_KEYS = ["²", "`", "grave"]
+# Push-to-talk : touche à gauche du 1 (détectée comme '@', scan_code 41)
+PTT_KEYS = ["@"]
+PTT_SCAN_CODE = 41
 PTT_DUCK_VOLUME = 20      # Volume pendant l'enregistrement (%)
 
 
 def _is_ptt_pressed() -> bool:
-    """Vérifie si la touche ² est pressée."""
-    for key in PTT_KEYS:
-        try:
-            if keyboard.is_pressed(key):
-                return True
-        except Exception:
-            continue
+    """Vérifie si la touche @ (scan 41) est pressée."""
+    try:
+        if keyboard.is_pressed("@"):
+            return True
+    except Exception:
+        pass
+    try:
+        if keyboard.is_pressed(PTT_SCAN_CODE):
+            return True
+    except Exception:
+        pass
     return False
 
 
