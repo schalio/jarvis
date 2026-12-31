@@ -9,8 +9,8 @@ from config import MICROPHONE_DEVICE, SAMPLE_RATE
 # Modèle pré-entraîné "hey jarvis"
 oww_model = None
 
-# Touches push-to-talk (gauche ou droite)
-PTT_KEYS = ["ctrl", "left ctrl", "right ctrl"]
+# Touche push-to-talk
+PTT_KEYS = ["scroll lock", "scrolllock"]
 
 # Flag pour éviter les déclenchements simultanés
 _activation_lock = False
@@ -26,7 +26,7 @@ def init_wakeword():
 
 
 def _is_ptt_pressed() -> bool:
-    """Vérifie si une des touches Ctrl est pressée."""
+    """Vérifie si la touche Scroll Lock est pressée."""
     for key in PTT_KEYS:
         try:
             if keyboard.is_pressed(key):
@@ -53,7 +53,7 @@ def wait_for_activation(threshold: float = 0.5) -> str | None:
         return None
 
     init_wakeword()
-    print("\nEn écoute... (dis 'Hey Jarvis' ou maintiens Ctrl)")
+    print("\nEn écoute... (dis 'Hey Jarvis' ou maintiens Scroll Lock)")
 
     frame_length = 1280  # 80 ms à 16 kHz
 
