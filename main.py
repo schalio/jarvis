@@ -115,6 +115,11 @@ def main():
                 set_status("Réflexion...")
                 reply = repondre(text)
 
+                # Réponse vide = commande silencieuse (ex. play/pause)
+                if not reply or not reply.strip():
+                    set_status("En écoute...")
+                    continue
+
                 if premiere_reponse:
                     reply = "Bonjour Monsieur. " + reply
                     premiere_reponse = False
