@@ -1,0 +1,181 @@
+"""
+Contrôle média via SMTC (System Media Transport Controls) - Windows.
+
+Permet de piloter Deezer (et autres apps média) :
+- Lecture / Pause / Suivant / Précédent
+- Récupération des métadonnées (titre, artiste, position, durée)
+- Mise à jour automatique du HUD
+"""
+
+import asyncio
+import threading
+from datetime import timedelta
+
+try:
+    from winrt.windows.media.control import (
+        GlobalSystemMediaTransportControlsSessionManager as SMTCManager,
+        GlobalSystemMediaTransportControlsSessionPlaybackStatus as PlaybackStatus,
+    )
+    WINRT_AVAILABLE = True
+except ImportError:
+    WINRT_AVAILABLE = False
+
+from jarvis.hud import set_media_info
+
+# Session Deezer (App ID partiel)
+DEEZER_APP_ID_PART = "Deezer"
+
+_media_thread = None
+_media_running = False
+_current_session = None
+
+
+def _format_time(seconds: float) -> str:
+    """Formate des secondes en M:SS."""
+    if seconds < 0:
+        seconds = 0
+    m = int(seconds) // 60
+    s = int(seconds) % 60
+    return f"{m}:{s:02d}"
+
+
+async def _get_manager():
+    return await SMTCManager.request_async()
+
+
+async def _find_deezer_session():
+    """Trouve la session SMTC de Deezer."""
+    if not WINRT_AVAILABLE:
+        return None
+    try:
+        manager = await _get_manager()
+        sessions = manager.get_sessions()
+        for session in sessions:
+            app_id = session.source_app_user_model_id or ""
+            if DEEZER_APP_ID_PART.lower() in app_id.lower():
+                return session
+        # Fallback : première session si Deezer n'est pas trouvé
+        if sessions:
+            return sessions[0]
+    except Exception:
+        pass
+    return None
+
+
+async def _get_media_info(session):
+    """Récupère titre, artiste, position et durée."""
+    try:
+        props = await session.try_get_media_properties_async()
+        title = props.title or ""
+        artist = props.artist or ""
+
+        timeline = session.get_timeline_properties()
+        pos = timeline.position.total_seconds() if timeline else 0
+        dur = timeline.end_time.total_seconds() if timeline else 0
+
+        return title, artist, _format_time(pos), _format_time(dur)
+    except Exception:
+        return "", "", "0:00", "0:00"
+
+
+async def _update_hud_loop():
+    """Boucle qui met à jour le HUD avec les infos média."""
+    global _current_session
+    while _media_running:
+        try:
+            session = await _find_deezer_session()
+            _current_session = session
+
+            if session:
+                status = session.get_playback_info().playback_status
+                active = status in (PlaybackStatus.PLAYING, PlaybackStatus.PAUSED)
+                title, artist, pos, dur = await _get_media_info(session)
+                set_media_info(title, artist, pos, dur, active=active)
+            else:
+                set_media_info(active=False)
+        except Exception:
+            set_media_info(active=False)
+
+        await asyncio.sleep(1.0)
+
+
+def start_media_monitor():
+    """Démarre le monitoring SMTC en arrière-plan."""
+    global _media_thread, _media_running
+    if not WINRT_AVAILABLE:
+        print("[Media] winrt non disponible - contrôle SMTC désactivé")
+        return
+    if _media_thread and _media_thread.is_alive():
+        return
+
+    _media_running = True
+
+    def _run():
+        asyncio.run(_update_hud_loop())
+
+    _media_thread = threading.Thread(target=_run, daemon=True)
+    _media_thread.start()
+    print("[Media] Monitoring SMTC démarré")
+
+
+def stop_media_monitor():
+    """Arrête le monitoring SMTC."""
+    global _media_running
+    _media_running = False
+
+
+async def _send_command(action: str) -> bool:
+    """Envoie une commande à la session Deezer."""
+    session = await _find_deezer_session()
+    if not session:
+        return False
+    try:
+        if action == "play_pause":
+            await session.try_toggle_play_pause_async()
+        elif action == "next":
+            await session.try_skip_next_async()
+        elif action == "previous":
+            await session.try_skip_previous_async()
+        return True
+    except Exception:
+        return False
+
+
+def play_pause() -> str:
+    """Bascule play/pause."""
+    if not WINRT_AVAILABLE:
+        return "Contrôle média non disponible."
+    ok = asyncio.run(_send_command("play_pause"))
+    return "Lecture / pause." if ok else "Aucune session média active."
+
+
+def next_track() -> str:
+    """Piste suivante."""
+    if not WINRT_AVAILABLE:
+        return "Contrôle média non disponible."
+    ok = asyncio.run(_send_command("next"))
+    return "Piste suivante." if ok else "Aucune session média active."
+
+
+def previous_track() -> str:
+    """Piste précédente."""
+    if not WINRT_AVAILABLE:
+        return "Contrôle média non disponible."
+    ok = asyncio.run(_send_command("previous"))
+    return "Piste précédente." if ok else "Aucune session média active."
+
+
+def get_now_playing() -> str:
+    """Retourne ce qui est en lecture."""
+    if not WINRT_AVAILABLE:
+        return "Contrôle média non disponible."
+    try:
+        session = asyncio.run(_find_deezer_session())
+        if not session:
+            return "Rien en lecture."
+        title, artist, pos, dur = asyncio.run(_get_media_info(session))
+        if title:
+            return f"En lecture : {artist} - {title} ({pos} / {dur})."
+        return "Une lecture est en cours."
+    except Exception:
+        return "Impossible de lire les infos média."
