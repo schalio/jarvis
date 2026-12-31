@@ -142,31 +142,31 @@ async def _send_command(action: str) -> bool:
 
 
 def play_pause() -> str:
-    """Bascule play/pause."""
+    """Bascule play/pause. Retourne chaîne vide si OK (pas de TTS)."""
     if not WINRT_AVAILABLE:
         return "Contrôle média non disponible."
     ok = asyncio.run(_send_command("play_pause"))
-    return "Lecture / pause." if ok else "Aucune session média active."
+    return "" if ok else "Aucune session média active."
 
 
 def next_track() -> str:
-    """Piste suivante."""
+    """Piste suivante. Retourne chaîne vide si OK (pas de TTS)."""
     if not WINRT_AVAILABLE:
         return "Contrôle média non disponible."
     ok = asyncio.run(_send_command("next"))
-    return "Piste suivante." if ok else "Aucune session média active."
+    return "" if ok else "Aucune session média active."
 
 
 def previous_track() -> str:
-    """Piste précédente."""
+    """Piste précédente. Retourne chaîne vide si OK (pas de TTS)."""
     if not WINRT_AVAILABLE:
         return "Contrôle média non disponible."
     ok = asyncio.run(_send_command("previous"))
-    return "Piste précédente." if ok else "Aucune session média active."
+    return "" if ok else "Aucune session média active."
 
 
 def get_now_playing() -> str:
-    """Retourne ce qui est en lecture."""
+    """Retourne titre et artiste uniquement (sans avancement ni tiret)."""
     if not WINRT_AVAILABLE:
         return "Contrôle média non disponible."
     try:
@@ -174,8 +174,10 @@ def get_now_playing() -> str:
         if not session:
             return "Rien en lecture."
         title, artist, pos, dur = asyncio.run(_get_media_info(session))
+        if artist and title:
+            return f"{artist} {title}."
         if title:
-            return f"En lecture : {artist} - {title} ({pos} / {dur})."
+            return f"{title}."
         return "Une lecture est en cours."
     except Exception:
         return "Impossible de lire les infos média."
