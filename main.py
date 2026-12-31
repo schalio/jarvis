@@ -10,8 +10,8 @@ Boucle principale :
 6. Met à jour le HUD
 """
 
-from jarvis.wakeword import wait_for_wakeword
-from jarvis.audio import record_command, wait_for_ptt, record_ptt
+from jarvis.wakeword import wait_for_activation
+from jarvis.audio import record_command, record_ptt
 from jarvis.stt import transcribe, load_model
 from jarvis.brain import repondre
 from jarvis.tts import speak
@@ -20,9 +20,6 @@ from jarvis.volume import get_volume
 from jarvis.calendar_google import get_next_upcoming_event
 from jarvis.weather import get_weather
 from jarvis.media import start_media_monitor, stop_media_monitor
-
-# True = utiliser le push-to-talk (Ctrl) au lieu du wake word
-USE_PUSH_TO_TALK = True
 
 
 def doit_quitter(texte: str) -> bool:
@@ -68,10 +65,8 @@ def update_hud_info():
 def main():
     """Lance Jarvis et gère la boucle principale."""
     print("\n=== Jarvis prêt ===")
-    if USE_PUSH_TO_TALK:
-        print("Maintiens Ctrl pour parler (volume baissé pendant l'enregistrement).")
-    else:
-        print("Dis 'Hey Jarvis' pour m'activer, puis ta demande.")
+    print("Dis 'Hey Jarvis' ou maintiens Ctrl pour parler.")
+    print("Avec Ctrl : le volume est baissé pendant l'enregistrement.")
     print("Exemple : 'quelle heure est-il ?'")
     print("Dis 'au revoir' pour quitter.")
 
@@ -95,16 +90,16 @@ def main():
                 update_hud_info()
 
                 set_status("En écoute...")
+                trigger = wait_for_activation()
 
-                if USE_PUSH_TO_TALK:
-                    if not wait_for_ptt():
-                        continue
-                    set_status("Je t'écoute...")
+                if trigger is None:
+                    continue
+
+                set_status("Je t'écoute...")
+
+                if trigger == "ptt":
                     audio = record_ptt()
                 else:
-                    if not wait_for_wakeword():
-                        continue
-                    set_status("Je t'écoute...")
                     audio = record_command()
 
                 if audio is None or len(audio) < 8000:
