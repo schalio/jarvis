@@ -24,12 +24,12 @@ SILENCE_DURATION = 1.0  # secondes de silence pour terminer l'enregistrement
 MAX_RECORDING = 15      # secondes max
 
 # Push-to-talk
-PTT_KEYS = ["ctrl", "left ctrl", "right ctrl"]
+PTT_KEYS = ["scroll lock", "scrolllock"]
 PTT_DUCK_VOLUME = 20      # Volume pendant l'enregistrement (%)
 
 
 def _is_ptt_pressed() -> bool:
-    """Vérifie si une des touches Ctrl est pressée."""
+    """Vérifie si la touche Scroll Lock est pressée."""
     for key in PTT_KEYS:
         try:
             if keyboard.is_pressed(key):
