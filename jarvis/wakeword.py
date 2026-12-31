@@ -9,8 +9,9 @@ from config import MICROPHONE_DEVICE, SAMPLE_RATE
 # Modèle pré-entraîné "hey jarvis"
 oww_model = None
 
-# Touche push-to-talk : touche physique à gauche du 1 (produit ² ou `)
-PTT_KEYS = ["²", "`", "grave"]
+# Touche push-to-talk : touche à gauche du 1 (détectée comme '@', scan_code 41)
+PTT_KEYS = ["@"]
+PTT_SCAN_CODE = 41
 
 # Flag pour éviter les déclenchements simultanés
 _activation_lock = False
@@ -26,13 +27,18 @@ def init_wakeword():
 
 
 def _is_ptt_pressed() -> bool:
-    """Vérifie si la touche ² (gauche du 1) est pressée."""
-    for key in PTT_KEYS:
-        try:
-            if keyboard.is_pressed(key):
-                return True
-        except Exception:
-            continue
+    """Vérifie si la touche @ (scan 41) est pressée."""
+    try:
+        if keyboard.is_pressed("@"):
+            return True
+    except Exception:
+        pass
+    # Fallback sur le scan code
+    try:
+        if keyboard.is_pressed(PTT_SCAN_CODE):
+            return True
+    except Exception:
+        pass
     return False
 
 
@@ -53,7 +59,7 @@ def wait_for_activation(threshold: float = 0.5) -> str | None:
         return None
 
     init_wakeword()
-    print("\nEn écoute... (dis 'Hey Jarvis' ou maintiens la touche ²)")
+    print("\nEn écoute... (dis 'Hey Jarvis' ou maintiens la touche @)")
 
     frame_length = 1280  # 80 ms à 16 kHz
 
