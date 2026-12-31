@@ -9,6 +9,7 @@ Permet de piloter Deezer (et autres apps média) :
 
 import asyncio
 import threading
+import time
 from datetime import timedelta
 
 try:
@@ -21,6 +22,7 @@ except ImportError:
     WINRT_AVAILABLE = False
 
 from jarvis.hud import set_media_info
+from jarvis.apps import open_app
 
 # Session Deezer (App ID partiel)
 DEEZER_APP_ID_PART = "Deezer"
@@ -141,28 +143,76 @@ async def _send_command(action: str) -> bool:
         return False
 
 
+def _ensure_deezer_session(timeout: float = 4.0) -> bool:
+    """
+    S'assure qu'une session Deezer existe.
+    Si aucune session n'est trouvée, lance Deezer et attend qu'une session apparaisse.
+
+    Returns:
+        True si une session est disponible à la fin, False sinon.
+    """
+    if not WINRT_AVAILABLE:
+        return False
+
+    # Déjà une session ?
+    session = asyncio.run(_find_deezer_session())
+    if session:
+        return True
+
+    print("[Media] Aucune session Deezer — ouverture de l'application...")
+    try:
+        open_app("deezer")
+    except Exception as e:
+        print(f"[Media] Erreur ouverture Deezer : {e}")
+        return False
+
+    # Attend qu'une session apparaisse
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        time.sleep(0.5)
+        session = asyncio.run(_find_deezer_session())
+        if session:
+            print("[Media] Session Deezer détectée.")
+            return True
+
+    print("[Media] Session Deezer non apparue après l'ouverture.")
+    return False
+
+
 def play_pause() -> str:
-    """Bascule play/pause. Retourne chaîne vide si OK (pas de TTS)."""
+    """Bascule play/pause. Lance Deezer si nécessaire. Retourne chaîne vide si OK."""
     if not WINRT_AVAILABLE:
         return "Contrôle média non disponible."
+
+    if not _ensure_deezer_session():
+        return "Impossible de démarrer Deezer."
+
     ok = asyncio.run(_send_command("play_pause"))
-    return "" if ok else "Aucune session média active."
+    return "" if ok else "Impossible d'envoyer la commande play/pause."
 
 
 def next_track() -> str:
-    """Piste suivante. Retourne chaîne vide si OK (pas de TTS)."""
+    """Piste suivante. Lance Deezer si nécessaire."""
     if not WINRT_AVAILABLE:
         return "Contrôle média non disponible."
+
+    if not _ensure_deezer_session():
+        return "Impossible de démarrer Deezer."
+
     ok = asyncio.run(_send_command("next"))
-    return "" if ok else "Aucune session média active."
+    return "" if ok else "Impossible d'envoyer la commande suivant."
 
 
 def previous_track() -> str:
-    """Piste précédente. Retourne chaîne vide si OK (pas de TTS)."""
+    """Piste précédente. Lance Deezer si nécessaire."""
     if not WINRT_AVAILABLE:
         return "Contrôle média non disponible."
+
+    if not _ensure_deezer_session():
+        return "Impossible de démarrer Deezer."
+
     ok = asyncio.run(_send_command("previous"))
-    return "" if ok else "Aucune session média active."
+    return "" if ok else "Impossible d'envoyer la commande précédent."
 
 
 def get_now_playing() -> str:
