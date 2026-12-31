@@ -161,7 +161,6 @@ async def _send_command(action: str) -> bool:
 def _bring_deezer_to_front():
     """Essaie d'amener la fenêtre Deezer au premier plan."""
     try:
-        # PowerShell pour activer la fenêtre Deezer
         ps = '''
         $wshell = New-Object -ComObject WScript.Shell
         $wshell.AppActivate("Deezer")
@@ -175,14 +174,28 @@ def _bring_deezer_to_front():
         pass
 
 
-def _simulate_media_play():
-    """Envoie la touche média Play/Pause globale (secours)."""
+def _send_key_to_deezer(key: str) -> bool:
+    """Amène Deezer au premier plan et envoie une touche."""
     try:
         import keyboard
-        keyboard.send("play/pause media")
+        _bring_deezer_to_front()
+        time.sleep(0.4)
+        keyboard.send(key)
         return True
-    except Exception:
+    except Exception as e:
+        print(f"[Media] Erreur envoi touche '{key}' : {e}")
         return False
+
+
+def _simulate_media_play():
+    """Essaie plusieurs méthodes pour démarrer la lecture."""
+    # 1. Touche média globale
+    if _send_key_to_deezer("play/pause media"):
+        return True
+    # 2. Espace (souvent play/pause dans Deezer quand la fenêtre a le focus)
+    if _send_key_to_deezer("space"):
+        return True
+    return False
 
 
 def _ensure_deezer_session(timeout: float = 4.0) -> bool:
@@ -240,11 +253,11 @@ def play_pause() -> str:
         if ok:
             return ""
 
-    # Secours : touche média globale
-    print("[Media] Tentative secours via touche média...")
-    _bring_deezer_to_front()
-    time.sleep(0.3)
+    # Secours : touches
+    print("[Media] Tentative secours via touches...")
     if _simulate_media_play():
+        # Petit délai pour laisser la session apparaître
+        time.sleep(1.0)
         return ""
 
     return "Impossible de contrôler la lecture."
