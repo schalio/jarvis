@@ -9,6 +9,7 @@ Affiche une petite fenêtre always-on-top avec :
 - Volume système
 - Météo avec icône
 - Animations (cercles pulsants + arcs tournants + particules)
+- Zone musique en bas (bandeau défilant + progression)
 - Possibilité de déplacer la fenêtre à la souris
 """
 
@@ -25,6 +26,13 @@ volume_level = 50
 weather_data = {"temp": "--", "icon": "cloud"}
 running = True
 hud_thread = None
+
+# Infos média (SMTC / Deezer)
+media_title = ""
+media_artist = ""
+media_position = "0:00"
+media_duration = "0:00"
+media_active = False
 
 # Couleurs par statut
 STATUS_COLORS = {
@@ -65,6 +73,16 @@ def set_weather(data: dict):
     """Met à jour les données météo."""
     global weather_data
     weather_data = data
+
+
+def set_media_info(title: str = "", artist: str = "", position: str = "0:00", duration: str = "0:00", active: bool = False):
+    """Met à jour les infos de lecture affichées dans le HUD."""
+    global media_title, media_artist, media_position, media_duration, media_active
+    media_title = title or ""
+    media_artist = artist or ""
+    media_position = position or "0:00"
+    media_duration = duration or "0:00"
+    media_active = active
 
 
 def stop_hud():
@@ -127,7 +145,7 @@ def run_hud():
     try:
         pygame.init()
 
-        width, height = 440, 360
+        width, height = 440, 420
         screen = pygame.display.set_mode((width, height), pygame.NOFRAME)
         pygame.display.set_caption("Jarvis HUD")
 
@@ -149,6 +167,7 @@ def run_hud():
         font_month = pygame.font.SysFont("consolas", 10)
         font_small = pygame.font.SysFont("consolas", 15)
         font_tiny = pygame.font.SysFont("consolas", 13)
+        font_media = pygame.font.SysFont("consolas", 14)
 
         cyan = (0, 255, 255)
         cyan_dim = (0, 180, 180)
@@ -162,6 +181,7 @@ def run_hud():
         angle2 = 0
         date_angle = 0
         pulse = 0
+        scroll_x = 0.0
 
         # Particules flottantes
         particles = [
@@ -285,16 +305,50 @@ def run_hud():
             title_display = _truncate(title_part, font_tiny, 280) if title_part else ""
 
             when_surf = font_tiny.render(when_display, True, cyan_dim)
-            screen.blit(when_surf, (15, height - 48))
+            screen.blit(when_surf, (15, height - 108))
 
             if title_display:
                 title_surf = font_tiny.render(title_display, True, cyan)
-                screen.blit(title_surf, (15, height - 30))
+                screen.blit(title_surf, (15, height - 90))
 
             # Volume
             vol_text = f"Vol {volume_level}%"
             vol_surf = font_tiny.render(vol_text, True, cyan)
-            screen.blit(vol_surf, (width - vol_surf.get_width() - 15, height - 30))
+            screen.blit(vol_surf, (width - vol_surf.get_width() - 15, height - 90))
+
+            # === Zone musique (bas) ===
+            media_y = height - 48
+            pygame.draw.line(screen, cyan_faint, (10, media_y - 8), (width - 10, media_y - 8), 1)
+
+            if media_active and (media_title or media_artist):
+                info_text = f"{media_artist} - {media_title}" if media_artist and media_title else (media_title or media_artist)
+                progress_text = f"{media_position} / {media_duration}"
+
+                # Progression fixe à droite
+                prog_surf = font_media.render(progress_text, True, cyan)
+                prog_x = width - prog_surf.get_width() - 15
+                screen.blit(prog_surf, (prog_x, media_y))
+
+                # Zone bandeau défilant à gauche
+                marquee_width = prog_x - 25
+                if marquee_width > 20:
+                    text_surf = font_media.render(info_text + "   •   " + info_text, True, cyan)
+                    text_width = text_surf.get_width() // 2
+
+                    if text_width > marquee_width:
+                        scroll_x = (scroll_x + 1.2) % text_width
+                        # Clip et défilement
+                        clip = screen.get_clip()
+                        screen.set_clip(15, media_y, marquee_width, 24)
+                        screen.blit(text_surf, (15 - scroll_x, media_y))
+                        screen.set_clip(clip)
+                    else:
+                        # Pas besoin de défiler
+                        screen.blit(font_media.render(info_text, True, cyan), (15, media_y))
+            else:
+                # Pas de média
+                no_media = font_media.render("Aucune lecture", True, cyan_faint)
+                screen.blit(no_media, (15, media_y))
 
             pygame.display.flip()
             clock.tick(60)
