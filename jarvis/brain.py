@@ -65,6 +65,38 @@ HA_HUMIDITY = {
     "cuisine": "sensor.cuisine_humidite",
 }
 
+# Genre des pièces (True = féminin, False = masculin)
+PIECE_FEMININ = {
+    "buanderie": True,
+    "chevet": False,
+    "plafond": False,
+    "chambre": True,
+    "cuisine": True,
+    "escalier": False,
+    "salle de bain": True,
+    "salle de bains": True,
+    "bureau": False,
+}
+
+
+def _article(piece: str, preposition: str = "dans") -> str:
+    """
+    Retourne l'article correct selon le genre de la pièce.
+
+    Args:
+        piece: Nom de la pièce.
+        preposition: "dans" ou "de".
+
+    Returns:
+        Article + préposition correcte (ex. "dans la", "dans le", "de la", "du").
+    """
+    feminin = PIECE_FEMININ.get(piece, True)
+    if preposition == "dans":
+        return "dans la" if feminin else "dans le"
+    elif preposition == "de":
+        return "de la" if feminin else "du"
+    return "la" if feminin else "le"
+
 
 def gerer_volume(texte: str) -> str | None:
     """
@@ -200,9 +232,10 @@ def gerer_home_assistant(texte: str) -> str | None:
         for piece, entity in HA_TEMPERATURES.items():
             if piece in t:
                 temp = get_temperature(entity)
+                art = _article(piece, "dans")
                 if temp is not None:
-                    return f"Il fait {temp:.1f} degrés dans la {piece}."
-                return f"Je n'arrive pas à lire la température de la {piece}."
+                    return f"Il fait {temp:.1f} degrés {art} {piece}."
+                return f"Je n'arrive pas à lire la température {_article(piece, 'de')} {piece}."
         return "Précise la pièce (chambre, bureau, cuisine, buanderie, escalier)."
 
     # Humidité
@@ -210,37 +243,40 @@ def gerer_home_assistant(texte: str) -> str | None:
         for piece, entity in HA_HUMIDITY.items():
             if piece in t:
                 hum = get_humidity(entity)
+                art = _article(piece, "dans")
                 if hum is not None:
-                    return f"L'humidité est de {hum:.0f} pour cent dans la {piece}."
-                return f"Je n'arrive pas à lire l'humidité de la {piece}."
+                    return f"L'humidité est de {hum:.0f} pour cent {art} {piece}."
+                return f"Je n'arrive pas à lire l'humidité {_article(piece, 'de')} {piece}."
         return "Précise la pièce (chambre, bureau, cuisine)."
 
     # Ventilateurs
     if "ventilateur" in t or "ventilo" in t:
         for piece, entity in HA_FANS.items():
             if piece in t:
+                art_de = _article(piece, "de")
                 if any(mot in t for mot in ["allume", "démarre", "mets en marche", "active"]):
                     if turn_on(entity):
-                        return f"Ventilateur de la {piece} allumé."
-                    return f"Impossible d'allumer le ventilateur de la {piece}."
+                        return f"Ventilateur {art_de} {piece} allumé."
+                    return f"Impossible d'allumer le ventilateur {art_de} {piece}."
                 if any(mot in t for mot in ["éteins", "eteins", "coupe", "arrête", "arrete"]):
                     if turn_off(entity):
-                        return f"Ventilateur de la {piece} éteint."
-                    return f"Impossible d'éteindre le ventilateur de la {piece}."
+                        return f"Ventilateur {art_de} {piece} éteint."
+                    return f"Impossible d'éteindre le ventilateur {art_de} {piece}."
         return "Précise la pièce du ventilateur (chambre ou bureau)."
 
     # Lumières
     if any(mot in t for mot in ["lumière", "lumiere", "lampe", "éclairage"]):
         for piece, entity in HA_LIGHTS.items():
             if piece in t:
+                art_de = _article(piece, "de")
                 if any(mot in t for mot in ["allume", "démarre", "mets", "active"]):
                     if turn_on(entity):
-                        return f"Lumière de la {piece} allumée."
-                    return f"Impossible d'allumer la lumière de la {piece}."
+                        return f"Lumière {art_de} {piece} allumée."
+                    return f"Impossible d'allumer la lumière {art_de} {piece}."
                 if any(mot in t for mot in ["éteins", "eteins", "coupe", "arrête", "arrete"]):
                     if turn_off(entity):
-                        return f"Lumière de la {piece} éteinte."
-                    return f"Impossible d'éteindre la lumière de la {piece}."
+                        return f"Lumière {art_de} {piece} éteinte."
+                    return f"Impossible d'éteindre la lumière {art_de} {piece}."
         return "Précise la pièce de la lumière."
 
     return None
