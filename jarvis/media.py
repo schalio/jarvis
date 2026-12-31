@@ -22,12 +22,6 @@ try:
 except ImportError:
     WINRT_AVAILABLE = False
 
-try:
-    from pywinauto import Desktop
-    PYWINAUTO_AVAILABLE = True
-except ImportError:
-    PYWINAUTO_AVAILABLE = False
-
 from jarvis.hud import set_media_info
 from jarvis.apps import open_app
 
@@ -179,85 +173,19 @@ def _bring_deezer_to_front():
         pass
 
 
-def _click_deezer_play_button() -> bool:
+def _send_space_to_deezer() -> bool:
     """
-    Essaie de cliquer sur le bouton Play dans la fenêtre Deezer via UI Automation.
-    Utilise Desktop() pour éviter l'erreur multi-fenêtres de connect().
+    Amène Deezer au premier plan et envoie Espace (play/pause confirmé par l'utilisateur).
     """
-    if not PYWINAUTO_AVAILABLE:
-        print("[Media] pywinauto non disponible")
-        return False
-
-    try:
-        _bring_deezer_to_front()
-        time.sleep(0.5)
-
-        desktop = Desktop(backend="uia")
-        windows = desktop.windows(title_re=".*Deezer.*", visible_only=True)
-
-        if not windows:
-            print("[Media] Aucune fenêtre Deezer visible")
-            return False
-
-        print(f"[Media] {len(windows)} fenêtre(s) Deezer trouvée(s)")
-
-        # Prend la première fenêtre visible
-        win = windows[0]
-        win.set_focus()
-        time.sleep(0.3)
-
-        # Cherche des boutons par nom
-        candidates = ["Play", "Lecture", "Lire", "Pause", "▶"]
-
-        for name in candidates:
-            try:
-                buttons = win.descendants(title_re=f".*{name}.*", control_type="Button")
-                for btn in buttons:
-                    try:
-                        if btn.is_visible():
-                            print(f"[Media] Clic sur bouton : {btn.window_text()}")
-                            btn.click_input()
-                            return True
-                    except Exception:
-                        continue
-            except Exception:
-                continue
-
-        # Fallback : cherche dans les boutons visibles
-        print("[Media] Recherche générique de bouton Play...")
-        buttons = win.descendants(control_type="Button")
-        for btn in buttons:
-            try:
-                title = (btn.window_text() or "").lower()
-                if any(k in title for k in ["play", "lecture", "lire", "pause"]) and btn.is_visible():
-                    print(f"[Media] Clic générique sur : {btn.window_text()}")
-                    btn.click_input()
-                    return True
-            except Exception:
-                continue
-
-        print("[Media] Aucun bouton Play trouvé")
-        return False
-
-    except Exception as e:
-        print(f"[Media] Erreur UI Automation : {e}")
-        return False
-
-
-def _simulate_media_play():
-    """Essaie plusieurs méthodes pour démarrer la lecture."""
-    if _click_deezer_play_button():
-        return True
-
     try:
         import keyboard
         _bring_deezer_to_front()
-        time.sleep(0.3)
-        keyboard.send("play/pause media")
-        time.sleep(0.2)
+        time.sleep(0.5)
         keyboard.send("space")
+        print("[Media] Touche Espace envoyée à Deezer")
         return True
-    except Exception:
+    except Exception as e:
+        print(f"[Media] Erreur envoi Espace : {e}")
         return False
 
 
@@ -307,9 +235,10 @@ def play_pause() -> str:
         if ok:
             return ""
 
-    print("[Media] Tentative secours via UI Automation...")
-    if _simulate_media_play():
-        time.sleep(1.0)
+    # Secours : Espace (confirmé fonctionnel par l'utilisateur)
+    print("[Media] Tentative secours via touche Espace...")
+    if _send_space_to_deezer():
+        time.sleep(0.8)
         return ""
 
     return "Impossible de contrôler la lecture."
