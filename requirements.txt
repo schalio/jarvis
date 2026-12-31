@@ -19,3 +19,4 @@ piper-tts
 requests
 winrt-runtime
 winrt-Windows.Media.Control
+pywinauto
