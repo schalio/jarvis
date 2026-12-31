@@ -25,7 +25,7 @@ MAX_RECORDING = 15      # secondes max
 
 # Push-to-talk
 PTT_KEY = "ctrl"          # Touche à maintenir
-PTT_DUCK_VOLUME = 25      # Volume pendant l'enregistrement (%)
+PTT_DUCK_VOLUME = 20      # Volume pendant l'enregistrement (%)
 
 
 def _ensure_mixer():
@@ -129,29 +129,28 @@ def record_ptt() -> np.ndarray | None:
     Returns:
         Tableau numpy de l'audio, ou None si rien n'a été capté.
     """
-    print(f"[PTT] Enregistrement (relâche '{PTT_KEY}' pour terminer)...")
+    print(f"[PTT] Début enregistrement (relâche '{PTT_KEY}')")
 
-    # Ducking : sauvegarde et baisse le volume
     original_volume = get_volume()
-    print(f"[PTT] Volume avant : {original_volume}%")
+    print(f"[PTT] Volume système avant : {original_volume}%")
 
+    ducked = False
     try:
         set_volume(PTT_DUCK_VOLUME)
         print(f"[PTT] Volume baissé à {PTT_DUCK_VOLUME}%")
+        ducked = True
     except Exception as e:
         print(f"[PTT] Erreur baisse volume : {e}")
-        original_volume = None
 
     recording = []
     start_time = time.time()
 
     stream = _open_input_stream(2048)
     if stream is None:
-        # Restaure le volume si on n'a pas pu ouvrir le micro
-        if original_volume is not None:
+        if ducked:
             try:
                 set_volume(original_volume)
-                print(f"[PTT] Volume restauré à {original_volume}% (erreur micro)")
+                print(f"[PTT] Volume restauré (erreur micro)")
             except Exception:
                 pass
         return None
@@ -166,9 +165,11 @@ def record_ptt() -> np.ndarray | None:
             recording.append(chunk)
 
             if time.time() - start_time > MAX_RECORDING:
+                print("[PTT] Durée max atteinte")
                 break
 
             if keyboard.is_pressed("esc"):
+                print("[PTT] Interrompu")
                 return None
 
     finally:
@@ -178,16 +179,15 @@ def record_ptt() -> np.ndarray | None:
         except Exception:
             pass
 
-        # Restaure toujours le volume
-        if original_volume is not None:
+        if ducked:
             try:
                 set_volume(original_volume)
                 print(f"[PTT] Volume restauré à {original_volume}%")
             except Exception as e:
-                print(f"[PTT] Erreur restauration volume : {e}")
+                print(f"[PTT] Erreur restauration : {e}")
 
     if not recording:
-        print("[PTT] Rien enregistré.")
+        print("[PTT] Rien enregistré")
         return None
 
     audio = np.concatenate(recording)
@@ -196,18 +196,13 @@ def record_ptt() -> np.ndarray | None:
         audio = audio / max_val * 0.9
 
     duration = len(audio) / SAMPLE_RATE
-    print(f"[PTT] Audio capturé : {duration:.1f} secondes")
+    print(f"[PTT] Audio capturé : {duration:.1f}s")
     return audio
 
 
 def play_audio_file(path: str):
     """
     Joue un fichier audio avec pygame (Sound) et le supprime ensuite.
-
-    Utilise Sound plutôt que music pour une libération plus rapide.
-
-    Args:
-        path: Chemin du fichier audio à jouer.
     """
     try:
         _ensure_mixer()
