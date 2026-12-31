@@ -82,19 +82,29 @@ PIECE_FEMININ = {
 def _article(piece: str, preposition: str = "dans") -> str:
     """
     Retourne l'article correct selon le genre de la pièce.
+    Gère l'élision pour les mots commençant par une voyelle.
 
     Args:
         piece: Nom de la pièce.
         preposition: "dans" ou "de".
 
     Returns:
-        Article + préposition correcte (ex. "dans la", "dans le", "de la", "du").
+        Article + préposition correcte (ex. "dans la", "dans le", "dans l'", "de la", "du", "de l'").
     """
     feminin = PIECE_FEMININ.get(piece, True)
+    starts_with_vowel = piece[0].lower() in "aeiouyh"
+
     if preposition == "dans":
+        if starts_with_vowel:
+            return "dans l'"
         return "dans la" if feminin else "dans le"
     elif preposition == "de":
+        if starts_with_vowel:
+            return "de l'"
         return "de la" if feminin else "du"
+
+    if starts_with_vowel:
+        return "l'"
     return "la" if feminin else "le"
 
 
@@ -234,8 +244,8 @@ def gerer_home_assistant(texte: str) -> str | None:
                 temp = get_temperature(entity)
                 art = _article(piece, "dans")
                 if temp is not None:
-                    return f"Il fait {temp:.1f} degrés {art} {piece}."
-                return f"Je n'arrive pas à lire la température {_article(piece, 'de')} {piece}."
+                    return f"Il fait {temp:.1f} degrés {art}{piece}."
+                return f"Je n'arrive pas à lire la température {_article(piece, 'de')}{piece}."
         return "Précise la pièce (chambre, bureau, cuisine, buanderie, escalier)."
 
     # Humidité
@@ -245,8 +255,8 @@ def gerer_home_assistant(texte: str) -> str | None:
                 hum = get_humidity(entity)
                 art = _article(piece, "dans")
                 if hum is not None:
-                    return f"L'humidité est de {hum:.0f} pour cent {art} {piece}."
-                return f"Je n'arrive pas à lire l'humidité {_article(piece, 'de')} {piece}."
+                    return f"L'humidité est de {hum:.0f} pour cent {art}{piece}."
+                return f"Je n'arrive pas à lire l'humidité {_article(piece, 'de')}{piece}."
         return "Précise la pièce (chambre, bureau, cuisine)."
 
     # Ventilateurs
@@ -256,12 +266,12 @@ def gerer_home_assistant(texte: str) -> str | None:
                 art_de = _article(piece, "de")
                 if any(mot in t for mot in ["allume", "démarre", "mets en marche", "active"]):
                     if turn_on(entity):
-                        return f"Ventilateur {art_de} {piece} allumé."
-                    return f"Impossible d'allumer le ventilateur {art_de} {piece}."
+                        return f"Ventilateur {art_de}{piece} allumé."
+                    return f"Impossible d'allumer le ventilateur {art_de}{piece}."
                 if any(mot in t for mot in ["éteins", "eteins", "coupe", "arrête", "arrete"]):
                     if turn_off(entity):
-                        return f"Ventilateur {art_de} {piece} éteint."
-                    return f"Impossible d'éteindre le ventilateur {art_de} {piece}."
+                        return f"Ventilateur {art_de}{piece} éteint."
+                    return f"Impossible d'éteindre le ventilateur {art_de}{piece}."
         return "Précise la pièce du ventilateur (chambre ou bureau)."
 
     # Lumières
@@ -271,12 +281,12 @@ def gerer_home_assistant(texte: str) -> str | None:
                 art_de = _article(piece, "de")
                 if any(mot in t for mot in ["allume", "démarre", "mets", "active"]):
                     if turn_on(entity):
-                        return f"Lumière {art_de} {piece} allumée."
-                    return f"Impossible d'allumer la lumière {art_de} {piece}."
+                        return f"Lumière {art_de}{piece} allumée."
+                    return f"Impossible d'allumer la lumière {art_de}{piece}."
                 if any(mot in t for mot in ["éteins", "eteins", "coupe", "arrête", "arrete"]):
                     if turn_off(entity):
-                        return f"Lumière {art_de} {piece} éteinte."
-                    return f"Impossible d'éteindre la lumière {art_de} {piece}."
+                        return f"Lumière {art_de}{piece} éteinte."
+                    return f"Impossible d'éteindre la lumière {art_de}{piece}."
         return "Précise la pièce de la lumière."
 
     return None
