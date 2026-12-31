@@ -1,3 +1,4 @@
+import time
 import numpy as np
 import sounddevice as sd
 import openwakeword
@@ -11,12 +12,14 @@ oww_model = None
 # Touche push-to-talk (doit correspondre à celle de audio.py)
 PTT_KEY = "ctrl"
 
+# Flag pour éviter les déclenchements simultanés
+_activation_lock = False
+
 
 def init_wakeword():
     global oww_model
     if oww_model is None:
         print("Téléchargement / chargement du modèle wake word...")
-        # Télécharge les modèles pré-entraînés si nécessaire
         openwakeword.utils.download_models()
         oww_model = Model(wakeword_models=["hey_jarvis"], inference_framework="onnx")
         print("Modèle wake word chargé.")
@@ -28,34 +31,73 @@ def wait_for_activation(threshold: float = 0.5) -> str | None:
     - détection de 'Hey Jarvis' → retourne "wake"
     - appui sur la touche push-to-talk → retourne "ptt"
 
+    Le flux micro est fermé avant de retourner pour éviter les conflits.
+
     Returns:
         "wake", "ptt" ou None (interruption).
     """
+    global _activation_lock
+    if _activation_lock:
+        return None
+
     init_wakeword()
     print("\nEn écoute... (dis 'Hey Jarvis' ou maintiens Ctrl)")
 
-    # openWakeWord attend des frames de 1280 samples (80 ms à 16 kHz)
-    frame_length = 1280
+    frame_length = 1280  # 80 ms à 16 kHz
 
+    stream = None
     try:
-        with sd.InputStream(device=MICROPHONE_DEVICE, samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=frame_length) as stream:
-            while True:
-                # Vérifie le push-to-talk en priorité
+        stream = sd.InputStream(
+            device=MICROPHONE_DEVICE,
+            samplerate=SAMPLE_RATE,
+            channels=1,
+            dtype="int16",
+            blocksize=frame_length,
+        )
+        stream.start()
+
+        while True:
+            # Priorité au push-to-talk
+            if keyboard.is_pressed(PTT_KEY):
+                print("Push-to-talk détecté !")
+                _activation_lock = True
+                return "ptt"
+
+            data, overflowed = stream.read(frame_length)
+            if overflowed:
+                continue
+
+            audio_frame = data.flatten()
+            prediction = oww_model.predict(audio_frame)
+            score = prediction.get("hey_jarvis", 0)
+
+            if score > threshold:
+                # Vérifie que le PTT n'a pas été pressé pendant le calcul
                 if keyboard.is_pressed(PTT_KEY):
-                    print("Push-to-talk détecté !")
+                    print("Push-to-talk détecté (prioritaire) !")
+                    _activation_lock = True
                     return "ptt"
 
-                data, _ = stream.read(frame_length)
-                audio_frame = data.flatten()
+                print(f"Wake word détecté ! (score: {score:.2f})")
+                _activation_lock = True
+                return "wake"
 
-                prediction = oww_model.predict(audio_frame)
-                score = prediction.get("hey_jarvis", 0)
+            if keyboard.is_pressed("esc"):
+                return None
 
-                if score > threshold:
-                    print(f"Wake word détecté ! (score: {score:.2f})")
-                    return "wake"
-
-                if keyboard.is_pressed("esc"):
-                    return None
     except KeyboardInterrupt:
         return None
+    finally:
+        # Ferme toujours le flux avant de sortir
+        if stream is not None:
+            try:
+                stream.stop()
+                stream.close()
+            except Exception:
+                pass
+
+
+def release_activation():
+    """À appeler après la fin de l'enregistrement pour réautoriser l'écoute."""
+    global _activation_lock
+    _activation_lock = False
