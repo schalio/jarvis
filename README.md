@@ -13,6 +13,7 @@ Assistant vocal personnel pour Windows, inspiré de Jarvis (Iron Man).
 - **Gmail** (lecture des mails non lus)
 - **Contrôle du volume** Windows
 - **Ouverture d'applications** (Menu Démarrer + Microsoft Store)
+- **Home Assistant** : contrôle des lumières, ventilateurs et lecture des capteurs
 - **HUD** graphique déplaçable avec animations et couleurs de statut
 
 ## Prérequis
@@ -20,6 +21,7 @@ Assistant vocal personnel pour Windows, inspiré de Jarvis (Iron Man).
 - **Python 3.12** (ne pas utiliser 3.14, problème avec pygame)
 - Ollama avec un modèle chargé (ex. `huihui_ai/qwen3-abliterated`)
 - Microphone
+- Home Assistant (optionnel, pour la domotique)
 
 ## Installation
 
@@ -43,6 +45,16 @@ pip install -r requirements.txt
 4. Télécharger le fichier et le renommer en `credentials.json`
 5. Le placer à la racine du projet
 6. Ajouter ton compte Gmail comme utilisateur de test dans l'écran de consentement OAuth
+
+### Home Assistant
+
+1. Dans Home Assistant, va dans **Profil → Long-Lived Access Tokens** et crée un token.
+2. Ouvre `config.py` et remplis :
+   ```python
+   HA_URL = "http://localhost:8123"
+   HA_TOKEN = "ton_token_ici"
+   ```
+3. Les entity_id utilisés sont définis dans `jarvis/brain.py`.
 
 ### Microphone
 
@@ -69,6 +81,7 @@ jarvis/
 │   ├── stt.py              # Transcription (Whisper)
 │   ├── tts.py              # Synthèse vocale (Piper)
 │   ├── brain.py            # Routage des commandes + LLM
+│   ├── homeassistant.py    # Intégration Home Assistant
 │   ├── wakeword.py         # Détection « Hey Jarvis »
 │   ├── hud.py              # Interface graphique
 │   ├── volume.py           # Contrôle du volume
@@ -89,4 +102,7 @@ jarvis/
 - « Lis mes derniers mails »
 - « Ouvre Chrome »
 - « Volume à 30 % »
+- « Allume la lumière de la cuisine »
+- « Éteins le ventilateur de la chambre »
+- « Quelle est la température dans le bureau ? »
 - « Au revoir »

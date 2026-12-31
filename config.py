@@ -20,3 +20,7 @@ OLLAMA_NUM_CTX = 4096
 
 # Recherche web
 SEARCH_MAX_RESULTS = 5
+
+# Home Assistant
+HA_URL = "http://localhost:8123"
+HA_TOKEN = ""  # À remplir avec le Long-Lived Access Token
