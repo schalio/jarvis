@@ -7,6 +7,7 @@ Gère le routage des commandes :
 - Lecture et création d'événements dans le calendrier Google
 - Lecture des mails Gmail
 - Contrôle Home Assistant (lumières, ventilateurs, capteurs)
+- Contrôle média SMTC (Deezer : play/pause/next/previous)
 - Recherche web / actualités
 - Réponse via le LLM local (Ollama)
 """
@@ -21,6 +22,7 @@ from jarvis.apps import open_app, is_open_command
 from jarvis.calendar_google import get_events, is_calendar_command, is_create_event_command, create_event
 from jarvis.gmail_google import get_unread_count, get_recent_unread, is_mail_command
 from jarvis.homeassistant import turn_on, turn_off, get_temperature, get_humidity
+from jarvis.media import play_pause, next_track, previous_track, get_now_playing
 from config import (
     OLLAMA_MODEL,
     OLLAMA_TEMPERATURE,
@@ -147,6 +149,36 @@ def gerer_volume(texte: str) -> str | None:
         vol = get_volume()
         muted = " (coupé)" if is_muted() else ""
         return f"Le volume est à {vol} %{muted}."
+
+    return None
+
+
+def gerer_media(texte: str) -> str | None:
+    """
+    Détecte et exécute les commandes média (play/pause/next/previous).
+
+    Args:
+        texte: Phrase de l'utilisateur.
+
+    Returns:
+        Message de confirmation ou None.
+    """
+    t = texte.lower()
+
+    if any(mot in t for mot in ["play", "pause", "lecture", "mets en pause", "reprends", "continue"]):
+        if any(mot in t for mot in ["pause", "mets en pause"]):
+            return play_pause()
+        if any(mot in t for mot in ["play", "lecture", "reprends", "continue"]):
+            return play_pause()
+
+    if any(mot in t for mot in ["suivant", "next", "piste suivante", "morceau suivant"]):
+        return next_track()
+
+    if any(mot in t for mot in ["précédent", "precedent", "previous", "piste précédente", "morceau précédent"]):
+        return previous_track()
+
+    if any(mot in t for mot in ["qu'est-ce qui joue", "que joue", "en lecture", "quelle musique", "titre en cours"]):
+        return get_now_playing()
 
     return None
 
@@ -376,7 +408,7 @@ def repondre(texte: str) -> str:
     Génère une réponse à partir de la phrase de l'utilisateur.
 
     Ordre de traitement :
-    1. Commandes système (volume, applications, calendrier, mails, Home Assistant)
+    1. Commandes système (volume, applications, calendrier, mails, Home Assistant, média)
     2. Recherche web si nécessaire
     3. Réponse du LLM local (Ollama)
 
@@ -390,6 +422,11 @@ def repondre(texte: str) -> str:
     if reponse_volume:
         print(f"[Volume] {reponse_volume}")
         return reponse_volume
+
+    reponse_media = gerer_media(texte)
+    if reponse_media:
+        print(f"[Media] {reponse_media}")
+        return reponse_media
 
     reponse_app = gerer_applications(texte)
     if reponse_app:
