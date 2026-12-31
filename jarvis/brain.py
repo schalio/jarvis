@@ -161,7 +161,7 @@ def gerer_media(texte: str) -> str | None:
         texte: Phrase de l'utilisateur.
 
     Returns:
-        Message de confirmation ou None.
+        Message de confirmation, chaîne vide (succès silencieux) ou None.
     """
     t = texte.lower()
 
@@ -423,9 +423,13 @@ def repondre(texte: str) -> str:
         print(f"[Volume] {reponse_volume}")
         return reponse_volume
 
+    # Média : chaîne vide = succès silencieux, on ne tombe pas dans Ollama
     reponse_media = gerer_media(texte)
-    if reponse_media:
-        print(f"[Media] {reponse_media}")
+    if reponse_media is not None:
+        if reponse_media:
+            print(f"[Media] {reponse_media}")
+        else:
+            print("[Media] Commande exécutée (silencieuse)")
         return reponse_media
 
     reponse_app = gerer_applications(texte)
