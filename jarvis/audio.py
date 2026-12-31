@@ -24,8 +24,19 @@ SILENCE_DURATION = 1.0  # secondes de silence pour terminer l'enregistrement
 MAX_RECORDING = 15      # secondes max
 
 # Push-to-talk
-PTT_KEY = "ctrl"          # Touche à maintenir
+PTT_KEYS = ["ctrl", "left ctrl", "right ctrl"]
 PTT_DUCK_VOLUME = 20      # Volume pendant l'enregistrement (%)
+
+
+def _is_ptt_pressed() -> bool:
+    """Vérifie si une des touches Ctrl est pressée."""
+    for key in PTT_KEYS:
+        try:
+            if keyboard.is_pressed(key):
+                return True
+        except Exception:
+            continue
+    return False
 
 
 def _ensure_mixer():
@@ -129,7 +140,7 @@ def record_ptt() -> np.ndarray | None:
     Returns:
         Tableau numpy de l'audio, ou None si rien n'a été capté.
     """
-    print(f"[PTT] Début enregistrement (relâche '{PTT_KEY}')")
+    print("[PTT] Début enregistrement")
 
     original_volume = get_volume()
     print(f"[PTT] Volume système avant : {original_volume}%")
@@ -150,13 +161,13 @@ def record_ptt() -> np.ndarray | None:
         if ducked:
             try:
                 set_volume(original_volume)
-                print(f"[PTT] Volume restauré (erreur micro)")
+                print("[PTT] Volume restauré (erreur micro)")
             except Exception:
                 pass
         return None
 
     try:
-        while keyboard.is_pressed(PTT_KEY):
+        while _is_ptt_pressed():
             data, overflowed = stream.read(2048)
             if overflowed:
                 continue
