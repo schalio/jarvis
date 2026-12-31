@@ -129,13 +129,17 @@ def record_ptt() -> np.ndarray | None:
     Returns:
         Tableau numpy de l'audio, ou None si rien n'a été capté.
     """
-    print(f"Enregistrement (relâche '{PTT_KEY}' pour terminer)...")
+    print(f"[PTT] Enregistrement (relâche '{PTT_KEY}' pour terminer)...")
 
     # Ducking : sauvegarde et baisse le volume
     original_volume = get_volume()
+    print(f"[PTT] Volume avant : {original_volume}%")
+
     try:
         set_volume(PTT_DUCK_VOLUME)
-    except Exception:
+        print(f"[PTT] Volume baissé à {PTT_DUCK_VOLUME}%")
+    except Exception as e:
+        print(f"[PTT] Erreur baisse volume : {e}")
         original_volume = None
 
     recording = []
@@ -147,6 +151,7 @@ def record_ptt() -> np.ndarray | None:
         if original_volume is not None:
             try:
                 set_volume(original_volume)
+                print(f"[PTT] Volume restauré à {original_volume}% (erreur micro)")
             except Exception:
                 pass
         return None
@@ -177,11 +182,12 @@ def record_ptt() -> np.ndarray | None:
         if original_volume is not None:
             try:
                 set_volume(original_volume)
-            except Exception:
-                pass
+                print(f"[PTT] Volume restauré à {original_volume}%")
+            except Exception as e:
+                print(f"[PTT] Erreur restauration volume : {e}")
 
     if not recording:
-        print("Rien enregistré.")
+        print("[PTT] Rien enregistré.")
         return None
 
     audio = np.concatenate(recording)
@@ -190,7 +196,7 @@ def record_ptt() -> np.ndarray | None:
         audio = audio / max_val * 0.9
 
     duration = len(audio) / SAMPLE_RATE
-    print(f"Audio capturé : {duration:.1f} secondes")
+    print(f"[PTT] Audio capturé : {duration:.1f} secondes")
     return audio
 
 
