@@ -10,7 +10,7 @@ Boucle principale :
 6. Met à jour le HUD
 """
 
-from jarvis.wakeword import wait_for_activation
+from jarvis.wakeword import wait_for_activation, release_activation
 from jarvis.audio import record_command, record_ptt
 from jarvis.stt import transcribe, load_model
 from jarvis.brain import repondre
@@ -97,10 +97,14 @@ def main():
 
                 set_status("Je t'écoute...")
 
-                if trigger == "ptt":
-                    audio = record_ptt()
-                else:
-                    audio = record_command()
+                try:
+                    if trigger == "ptt":
+                        audio = record_ptt()
+                    else:
+                        audio = record_command()
+                finally:
+                    # Réautorise l'écoute (wake word ou PTT)
+                    release_activation()
 
                 if audio is None or len(audio) < 8000:
                     set_status("Rien compris")
@@ -142,6 +146,7 @@ def main():
             except Exception as e:
                 print(f"Erreur : {e}")
                 set_status("Erreur")
+                release_activation()
     finally:
         stop_media_monitor()
         stop_hud()
