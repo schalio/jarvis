@@ -34,6 +34,27 @@ def _ensure_mixer():
         pygame.mixer.init(frequency=22050, size=-16, channels=1, buffer=512)
 
 
+def _open_input_stream(blocksize: int = 2048):
+    """Ouvre un flux micro avec retry si le device est occupé."""
+    for attempt in range(3):
+        try:
+            stream = sd.InputStream(
+                device=MICROPHONE_DEVICE,
+                samplerate=SAMPLE_RATE,
+                channels=1,
+                dtype="float32",
+                blocksize=blocksize,
+            )
+            stream.start()
+            return stream
+        except Exception as e:
+            if attempt == 2:
+                print(f"[Audio] Impossible d'ouvrir le micro : {e}")
+                return None
+            time.sleep(0.15)
+    return None
+
+
 def record_command() -> np.ndarray | None:
     """
     Enregistre la commande après le wake word.
@@ -48,9 +69,16 @@ def record_command() -> np.ndarray | None:
     silence_start = None
     start_time = time.time()
 
-    with sd.InputStream(device=MICROPHONE_DEVICE, samplerate=SAMPLE_RATE, channels=1, dtype="float32", blocksize=2048) as stream:
+    stream = _open_input_stream(2048)
+    if stream is None:
+        return None
+
+    try:
         while True:
-            data, _ = stream.read(2048)
+            data, overflowed = stream.read(2048)
+            if overflowed:
+                continue
+
             chunk = data.copy().flatten()
             energy = np.max(np.abs(chunk))
 
@@ -66,13 +94,18 @@ def record_command() -> np.ndarray | None:
                 elif time.time() - silence_start > SILENCE_DURATION:
                     break
 
-            # Timeout
             if time.time() - start_time > MAX_RECORDING and speech_started:
                 break
 
             if keyboard.is_pressed("esc"):
                 print("\nInterrompu.")
                 return None
+    finally:
+        try:
+            stream.stop()
+            stream.close()
+        except Exception:
+            pass
 
     if not recording or not speech_started:
         print("Rien entendu.")
@@ -86,17 +119,6 @@ def record_command() -> np.ndarray | None:
     duration = len(audio) / SAMPLE_RATE
     print(f"Audio capturé : {duration:.1f} secondes")
     return audio
-
-
-def wait_for_ptt() -> bool:
-    """Attend que la touche push-to-talk soit appuyée."""
-    print(f"\nPush-to-talk : maintiens '{PTT_KEY}' pour parler")
-    while True:
-        if keyboard.is_pressed(PTT_KEY):
-            return True
-        if keyboard.is_pressed("esc"):
-            return False
-        time.sleep(0.05)
 
 
 def record_ptt() -> np.ndarray | None:
@@ -119,21 +141,39 @@ def record_ptt() -> np.ndarray | None:
     recording = []
     start_time = time.time()
 
+    stream = _open_input_stream(2048)
+    if stream is None:
+        # Restaure le volume si on n'a pas pu ouvrir le micro
+        if original_volume is not None:
+            try:
+                set_volume(original_volume)
+            except Exception:
+                pass
+        return None
+
     try:
-        with sd.InputStream(device=MICROPHONE_DEVICE, samplerate=SAMPLE_RATE, channels=1, dtype="float32", blocksize=2048) as stream:
-            while keyboard.is_pressed(PTT_KEY):
-                data, _ = stream.read(2048)
-                chunk = data.copy().flatten()
-                recording.append(chunk)
+        while keyboard.is_pressed(PTT_KEY):
+            data, overflowed = stream.read(2048)
+            if overflowed:
+                continue
 
-                if time.time() - start_time > MAX_RECORDING:
-                    break
+            chunk = data.copy().flatten()
+            recording.append(chunk)
 
-                if keyboard.is_pressed("esc"):
-                    return None
+            if time.time() - start_time > MAX_RECORDING:
+                break
+
+            if keyboard.is_pressed("esc"):
+                return None
 
     finally:
-        # Restaure le volume quoi qu'il arrive
+        try:
+            stream.stop()
+            stream.close()
+        except Exception:
+            pass
+
+        # Restaure toujours le volume
         if original_volume is not None:
             try:
                 set_volume(original_volume)
@@ -168,7 +208,6 @@ def play_audio_file(path: str):
         sound = pygame.mixer.Sound(path)
         channel = sound.play()
 
-        # Attend la fin de la lecture avec un timeout de sécurité
         start = time.time()
         while channel.get_busy() and (time.time() - start) < 30:
             pygame.time.wait(50)
