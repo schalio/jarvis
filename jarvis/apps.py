@@ -1,5 +1,6 @@
 import os
 import subprocess
+import re
 from pathlib import Path
 
 
@@ -10,13 +11,20 @@ START_MENU_DIRS = [
 ]
 
 # Alias et noms fréquemment mal reconnus par la reconnaissance vocale
+# Clé = nom canonique, valeur = liste d'alias
 APP_ALIASES = {
-    "deezer": ["deezer", "dézère", "dezer", "dezère", "10 heures", "dix heures"],
+    "deezer": ["deezer", "dézère", "dezer", "dezère"],
     "spotify": ["spotify", "spoti", "spoty"],
     "chrome": ["chrome", "google chrome", "navigateur"],
-    "firefox": ["firefox", "firefox", "mozilla"],
+    "firefox": ["firefox", "mozilla"],
     "vscode": ["vscode", "visual studio code", "code"],
-    "notepad": ["notepad", "bloc-notes", "bloc notes", "notes"],
+    "notepad": ["notepad", "bloc-notes", "bloc notes"],
+}
+
+# Alias spéciaux qui ne doivent matcher que s'ils sont le sujet principal de la commande d'ouverture
+# (pour éviter que "10 heures" dans un autre contexte soit transformé)
+CONTEXTUAL_ALIASES = {
+    "deezer": ["10 heures", "dix heures"],
 }
 
 
@@ -40,7 +48,6 @@ def find_shortcuts(query: str) -> list[Path]:
 def find_store_app(query: str) -> str | None:
     """Cherche une application du Microsoft Store via PowerShell et retourne son AppID."""
     queries_to_try = [query]
-    # Essaie aussi avec chaque mot si la requête est composée (mais seulement si le mot fait > 3 lettres)
     words = [w for w in query.split() if len(w) > 3]
     if len(words) > 1:
         queries_to_try.extend(words)
@@ -65,13 +72,27 @@ def find_store_app(query: str) -> str | None:
 def _resolve_alias(query: str) -> str:
     """
     Remplace les alias connus par le vrai nom de l'application.
-    Retourne le nom canonique ou la requête originale.
+    Ne s'applique que dans le contexte d'ouverture d'application.
     """
     q = query.lower().strip()
+
+    # Alias normaux
     for canonical, aliases in APP_ALIASES.items():
         for alias in aliases:
             if alias in q:
                 return canonical
+
+    # Alias contextuels : seulement si le reste de la requête est court
+    # (ex. "10 heures musique" → Deezer, mais pas "rendez-vous à 10 heures")
+    for canonical, aliases in CONTEXTUAL_ALIASES.items():
+        for alias in aliases:
+            if alias in q:
+                # Vérifie que la requête ne contient pas d'autres mots longs hors alias
+                rest = q.replace(alias, "").strip()
+                words = [w for w in rest.split() if len(w) > 3]
+                if len(words) <= 1:  # au plus un mot supplémentaire (ex. "musique")
+                    return canonical
+
     return q
 
 
@@ -79,7 +100,7 @@ def open_app(query: str) -> str:
     """Tente d'ouvrir une application correspondant à la requête."""
     query = query.lower().strip()
 
-    # Résolution des alias (Deezer, etc.)
+    # Résolution des alias (Deezer, etc.) — uniquement ici
     resolved = _resolve_alias(query)
     if resolved != query:
         print(f"[Apps] Alias détecté : '{query}' → '{resolved}'")
@@ -120,7 +141,6 @@ def open_app(query: str) -> str:
             return f"Impossible d'ouvrir {shortcut.stem} : {e}"
 
     # 2. Recherche dans les applications du Microsoft Store
-    # On ne cherche que si la requête fait au moins 4 caractères pour éviter les faux positifs
     if len(query) >= 4:
         app_id = find_store_app(query)
         if app_id:
