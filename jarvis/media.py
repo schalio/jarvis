@@ -23,8 +23,7 @@ except ImportError:
     WINRT_AVAILABLE = False
 
 try:
-    from pywinauto import Application
-    from pywinauto.findwindows import ElementNotFoundError
+    from pywinauto import Desktop
     PYWINAUTO_AVAILABLE = True
 except ImportError:
     PYWINAUTO_AVAILABLE = False
@@ -183,7 +182,7 @@ def _bring_deezer_to_front():
 def _click_deezer_play_button() -> bool:
     """
     Essaie de cliquer sur le bouton Play dans la fenêtre Deezer via UI Automation.
-    Gère le cas où plusieurs fenêtres matchent.
+    Utilise Desktop() pour éviter l'erreur multi-fenêtres de connect().
     """
     if not PYWINAUTO_AVAILABLE:
         print("[Media] pywinauto non disponible")
@@ -191,29 +190,19 @@ def _click_deezer_play_button() -> bool:
 
     try:
         _bring_deezer_to_front()
-        time.sleep(0.6)
+        time.sleep(0.5)
 
-        # Récupère toutes les fenêtres qui matchent
-        app = Application(backend="uia").connect(title_re=".*Deezer.*", timeout=4)
-        windows = app.windows(title_re=".*Deezer.*")
+        desktop = Desktop(backend="uia")
+        windows = desktop.windows(title_re=".*Deezer.*", visible_only=True)
 
         if not windows:
-            print("[Media] Aucune fenêtre Deezer trouvée")
+            print("[Media] Aucune fenêtre Deezer visible")
             return False
 
+        print(f"[Media] {len(windows)} fenêtre(s) Deezer trouvée(s)")
+
         # Prend la première fenêtre visible
-        win = None
-        for w in windows:
-            try:
-                if w.is_visible():
-                    win = w
-                    break
-            except Exception:
-                continue
-
-        if win is None:
-            win = windows[0]
-
+        win = windows[0]
         win.set_focus()
         time.sleep(0.3)
 
