@@ -23,4 +23,4 @@ SEARCH_MAX_RESULTS = 5
 
 # Home Assistant
 HA_URL = "http://localhost:8123"
-HA_TOKEN = ""  # À remplir avec le Long-Lived Access Token
+HA_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJjZDJmMWM0MmY4NDk0NGFkODg5NzFhMTliNDYxMzUxYSIsImlhdCI6MTc5ODcwMDA2MiwiZXhwIjoyMTE0MDYwMDYyfQ.1KLtPinpV8r24MLFwSo4XQVjKaNyAXg7sei4bBcRUm8"  # À remplir avec le Long-Lived Access Token
