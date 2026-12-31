@@ -9,6 +9,16 @@ START_MENU_DIRS = [
     Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs",
 ]
 
+# Alias et noms fréquemment mal reconnus par la reconnaissance vocale
+APP_ALIASES = {
+    "deezer": ["deezer", "dézère", "dezer", "dezère", "10 heures", "dix heures"],
+    "spotify": ["spotify", "spoti", "spoty"],
+    "chrome": ["chrome", "google chrome", "navigateur"],
+    "firefox": ["firefox", "firefox", "mozilla"],
+    "vscode": ["vscode", "visual studio code", "code"],
+    "notepad": ["notepad", "bloc-notes", "bloc notes", "notes"],
+}
+
 
 def find_shortcuts(query: str) -> list[Path]:
     """Cherche les raccourcis .lnk dont le nom contient la requête."""
@@ -30,8 +40,8 @@ def find_shortcuts(query: str) -> list[Path]:
 def find_store_app(query: str) -> str | None:
     """Cherche une application du Microsoft Store via PowerShell et retourne son AppID."""
     queries_to_try = [query]
-    # Essaie aussi avec chaque mot si la requête est composée
-    words = query.split()
+    # Essaie aussi avec chaque mot si la requête est composée (mais seulement si le mot fait > 3 lettres)
+    words = [w for w in query.split() if len(w) > 3]
     if len(words) > 1:
         queries_to_try.extend(words)
 
@@ -52,9 +62,28 @@ def find_store_app(query: str) -> str | None:
     return None
 
 
+def _resolve_alias(query: str) -> str:
+    """
+    Remplace les alias connus par le vrai nom de l'application.
+    Retourne le nom canonique ou la requête originale.
+    """
+    q = query.lower().strip()
+    for canonical, aliases in APP_ALIASES.items():
+        for alias in aliases:
+            if alias in q:
+                return canonical
+    return q
+
+
 def open_app(query: str) -> str:
     """Tente d'ouvrir une application correspondant à la requête."""
     query = query.lower().strip()
+
+    # Résolution des alias (Deezer, etc.)
+    resolved = _resolve_alias(query)
+    if resolved != query:
+        print(f"[Apps] Alias détecté : '{query}' → '{resolved}'")
+        query = resolved
 
     # Cas spéciaux simples
     if any(word in query for word in ["explorateur", "fichiers", "file explorer", "explorer"]):
@@ -69,6 +98,17 @@ def open_app(query: str) -> str:
         os.startfile("notepad")
         return "Bloc-notes ouvert."
 
+    # Deezer (Store app)
+    if query == "deezer":
+        app_id = find_store_app("Deezer")
+        if app_id:
+            try:
+                subprocess.Popen(f'explorer shell:AppsFolder\\{app_id}', shell=True)
+                return "J'ouvre Deezer."
+            except Exception as e:
+                return f"Impossible d'ouvrir Deezer : {e}"
+        return "Deezer n'a pas été trouvé."
+
     # 1. Recherche dans les raccourcis classiques
     matches = find_shortcuts(query)
     if matches:
@@ -80,13 +120,15 @@ def open_app(query: str) -> str:
             return f"Impossible d'ouvrir {shortcut.stem} : {e}"
 
     # 2. Recherche dans les applications du Microsoft Store
-    app_id = find_store_app(query)
-    if app_id:
-        try:
-            subprocess.Popen(f'explorer shell:AppsFolder\\{app_id}', shell=True)
-            return f"J'ouvre l'application {query}."
-        except Exception as e:
-            return f"Impossible d'ouvrir l'application : {e}"
+    # On ne cherche que si la requête fait au moins 4 caractères pour éviter les faux positifs
+    if len(query) >= 4:
+        app_id = find_store_app(query)
+        if app_id:
+            try:
+                subprocess.Popen(f'explorer shell:AppsFolder\\{app_id}', shell=True)
+                return f"J'ouvre l'application {query}."
+            except Exception as e:
+                return f"Impossible d'ouvrir l'application : {e}"
 
     return f"Je n'ai pas trouvé d'application correspondant à '{query}'."
 
