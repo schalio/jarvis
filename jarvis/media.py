@@ -10,6 +10,7 @@ Permet de piloter Deezer (et autres apps média) :
 import asyncio
 import threading
 import time
+import subprocess
 from datetime import timedelta
 
 try:
@@ -39,6 +40,20 @@ def _format_time(seconds: float) -> str:
     m = int(seconds) // 60
     s = int(seconds) % 60
     return f"{m}:{s:02d}"
+
+
+def _is_deezer_running() -> bool:
+    """Vérifie si le processus Deezer est en cours d'exécution."""
+    try:
+        result = subprocess.run(
+            ["tasklist", "/FI", "IMAGENAME eq Deezer.exe", "/NH"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        return "Deezer.exe" in result.stdout
+    except Exception:
+        return False
 
 
 async def _get_manager():
@@ -143,10 +158,38 @@ async def _send_command(action: str) -> bool:
         return False
 
 
+def _bring_deezer_to_front():
+    """Essaie d'amener la fenêtre Deezer au premier plan."""
+    try:
+        # PowerShell pour activer la fenêtre Deezer
+        ps = '''
+        $wshell = New-Object -ComObject WScript.Shell
+        $wshell.AppActivate("Deezer")
+        '''
+        subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps],
+            capture_output=True,
+            timeout=5,
+        )
+    except Exception:
+        pass
+
+
+def _simulate_media_play():
+    """Envoie la touche média Play/Pause globale (secours)."""
+    try:
+        import keyboard
+        keyboard.send("play/pause media")
+        return True
+    except Exception:
+        return False
+
+
 def _ensure_deezer_session(timeout: float = 4.0) -> bool:
     """
     S'assure qu'une session Deezer existe.
-    Si aucune session n'est trouvée, lance Deezer et attend qu'une session apparaisse.
+    Si Deezer n'est pas ouvert, le lance.
+    Si ouvert mais sans session, essaie de l'activer.
 
     Returns:
         True si une session est disponible à la fin, False sinon.
@@ -159,12 +202,18 @@ def _ensure_deezer_session(timeout: float = 4.0) -> bool:
     if session:
         return True
 
-    print("[Media] Aucune session Deezer — ouverture de l'application...")
-    try:
-        open_app("deezer")
-    except Exception as e:
-        print(f"[Media] Erreur ouverture Deezer : {e}")
-        return False
+    running = _is_deezer_running()
+
+    if not running:
+        print("[Media] Deezer n'est pas ouvert — ouverture...")
+        try:
+            open_app("deezer")
+        except Exception as e:
+            print(f"[Media] Erreur ouverture Deezer : {e}")
+            return False
+    else:
+        print("[Media] Deezer est ouvert mais sans session — activation...")
+        _bring_deezer_to_front()
 
     # Attend qu'une session apparaisse
     deadline = time.time() + timeout
@@ -175,24 +224,34 @@ def _ensure_deezer_session(timeout: float = 4.0) -> bool:
             print("[Media] Session Deezer détectée.")
             return True
 
-    print("[Media] Session Deezer non apparue après l'ouverture.")
+    print("[Media] Session Deezer non apparue.")
     return False
 
 
 def play_pause() -> str:
-    """Bascule play/pause. Lance Deezer si nécessaire. Retourne chaîne vide si OK."""
+    """Bascule play/pause. Lance ou active Deezer si nécessaire."""
     if not WINRT_AVAILABLE:
         return "Contrôle média non disponible."
 
-    if not _ensure_deezer_session():
-        return "Impossible de démarrer Deezer."
+    has_session = _ensure_deezer_session()
 
-    ok = asyncio.run(_send_command("play_pause"))
-    return "" if ok else "Impossible d'envoyer la commande play/pause."
+    if has_session:
+        ok = asyncio.run(_send_command("play_pause"))
+        if ok:
+            return ""
+
+    # Secours : touche média globale
+    print("[Media] Tentative secours via touche média...")
+    _bring_deezer_to_front()
+    time.sleep(0.3)
+    if _simulate_media_play():
+        return ""
+
+    return "Impossible de contrôler la lecture."
 
 
 def next_track() -> str:
-    """Piste suivante. Lance Deezer si nécessaire."""
+    """Piste suivante."""
     if not WINRT_AVAILABLE:
         return "Contrôle média non disponible."
 
@@ -204,7 +263,7 @@ def next_track() -> str:
 
 
 def previous_track() -> str:
-    """Piste précédente. Lance Deezer si nécessaire."""
+    """Piste précédente."""
     if not WINRT_AVAILABLE:
         return "Contrôle média non disponible."
 
