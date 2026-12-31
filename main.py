@@ -2,7 +2,7 @@
 Point d'entrée principal de Jarvis.
 
 Boucle principale :
-1. Attend le wake word ("Hey Jarvis")
+1. Attend le wake word ("Hey Jarvis") ou push-to-talk (Ctrl)
 2. Enregistre la commande vocale
 3. Transcrit avec Whisper
 4. Traite la commande (volume, apps, calendrier, recherche, LLM)
@@ -11,7 +11,7 @@ Boucle principale :
 """
 
 from jarvis.wakeword import wait_for_wakeword
-from jarvis.audio import record_command
+from jarvis.audio import record_command, wait_for_ptt, record_ptt
 from jarvis.stt import transcribe, load_model
 from jarvis.brain import repondre
 from jarvis.tts import speak
@@ -20,6 +20,9 @@ from jarvis.volume import get_volume
 from jarvis.calendar_google import get_next_upcoming_event
 from jarvis.weather import get_weather
 from jarvis.media import start_media_monitor, stop_media_monitor
+
+# True = utiliser le push-to-talk (Ctrl) au lieu du wake word
+USE_PUSH_TO_TALK = True
 
 
 def doit_quitter(texte: str) -> bool:
@@ -65,9 +68,12 @@ def update_hud_info():
 def main():
     """Lance Jarvis et gère la boucle principale."""
     print("\n=== Jarvis prêt ===")
-    print("Dis 'Hey Jarvis' pour m'activer, puis ta demande.")
-    print("Exemple : 'Hey Jarvis, quelle heure est-il ?'")
-    print("Dis 'Hey Jarvis, au revoir' pour quitter.")
+    if USE_PUSH_TO_TALK:
+        print("Maintiens Ctrl pour parler (volume baissé pendant l'enregistrement).")
+    else:
+        print("Dis 'Hey Jarvis' pour m'activer, puis ta demande.")
+    print("Exemple : 'quelle heure est-il ?'")
+    print("Dis 'au revoir' pour quitter.")
 
     start_hud()
     set_status("Initialisation...")
@@ -89,11 +95,18 @@ def main():
                 update_hud_info()
 
                 set_status("En écoute...")
-                if not wait_for_wakeword():
-                    continue
 
-                set_status("Je t'écoute...")
-                audio = record_command()
+                if USE_PUSH_TO_TALK:
+                    if not wait_for_ptt():
+                        continue
+                    set_status("Je t'écoute...")
+                    audio = record_ptt()
+                else:
+                    if not wait_for_wakeword():
+                        continue
+                    set_status("Je t'écoute...")
+                    audio = record_command()
+
                 if audio is None or len(audio) < 8000:
                     set_status("Rien compris")
                     continue
