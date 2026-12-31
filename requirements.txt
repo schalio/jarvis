@@ -17,3 +17,5 @@ google-auth-oauthlib
 pywin32
 piper-tts
 requests
+winrt-runtime
+winrt-Windows.Media.Control
