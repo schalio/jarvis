@@ -19,6 +19,7 @@ from jarvis.hud import start_hud, set_status, stop_hud, set_volume_display, set_
 from jarvis.volume import get_volume
 from jarvis.calendar_google import get_next_upcoming_event
 from jarvis.weather import get_weather
+from jarvis.media import start_media_monitor, stop_media_monitor
 
 
 def doit_quitter(texte: str) -> bool:
@@ -71,6 +72,9 @@ def main():
     start_hud()
     set_status("Initialisation...")
     update_hud_info()
+
+    # Démarre le monitoring SMTC (Deezer, etc.)
+    start_media_monitor()
 
     # Charge Whisper avant de passer en écoute
     print("Chargement de Whisper...")
@@ -126,6 +130,7 @@ def main():
                 print(f"Erreur : {e}")
                 set_status("Erreur")
     finally:
+        stop_media_monitor()
         stop_hud()
         print("HUD fermé.")
 
