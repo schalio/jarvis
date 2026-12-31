@@ -9,8 +9,8 @@ from config import MICROPHONE_DEVICE, SAMPLE_RATE
 # Modèle pré-entraîné "hey jarvis"
 oww_model = None
 
-# Touche push-to-talk (doit correspondre à celle de audio.py)
-PTT_KEY = "ctrl"
+# Touches push-to-talk (gauche ou droite)
+PTT_KEYS = ["ctrl", "left ctrl", "right ctrl"]
 
 # Flag pour éviter les déclenchements simultanés
 _activation_lock = False
@@ -23,6 +23,17 @@ def init_wakeword():
         openwakeword.utils.download_models()
         oww_model = Model(wakeword_models=["hey_jarvis"], inference_framework="onnx")
         print("Modèle wake word chargé.")
+
+
+def _is_ptt_pressed() -> bool:
+    """Vérifie si une des touches Ctrl est pressée."""
+    for key in PTT_KEYS:
+        try:
+            if keyboard.is_pressed(key):
+                return True
+        except Exception:
+            continue
+    return False
 
 
 def wait_for_activation(threshold: float = 0.5) -> str | None:
@@ -38,6 +49,7 @@ def wait_for_activation(threshold: float = 0.5) -> str | None:
     """
     global _activation_lock
     if _activation_lock:
+        print("[Wake] Lock actif, attente...")
         return None
 
     init_wakeword()
@@ -58,7 +70,7 @@ def wait_for_activation(threshold: float = 0.5) -> str | None:
 
         while True:
             # Priorité au push-to-talk
-            if keyboard.is_pressed(PTT_KEY):
+            if _is_ptt_pressed():
                 print("Push-to-talk détecté !")
                 _activation_lock = True
                 return "ptt"
@@ -73,7 +85,7 @@ def wait_for_activation(threshold: float = 0.5) -> str | None:
 
             if score > threshold:
                 # Vérifie que le PTT n'a pas été pressé pendant le calcul
-                if keyboard.is_pressed(PTT_KEY):
+                if _is_ptt_pressed():
                     print("Push-to-talk détecté (prioritaire) !")
                     _activation_lock = True
                     return "ptt"
@@ -86,6 +98,9 @@ def wait_for_activation(threshold: float = 0.5) -> str | None:
                 return None
 
     except KeyboardInterrupt:
+        return None
+    except Exception as e:
+        print(f"[Wake] Erreur : {e}")
         return None
     finally:
         # Ferme toujours le flux avant de sortir
@@ -101,3 +116,4 @@ def release_activation():
     """À appeler après la fin de l'enregistrement pour réautoriser l'écoute."""
     global _activation_lock
     _activation_lock = False
+    print("[Wake] Lock libéré")
