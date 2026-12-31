@@ -6,6 +6,7 @@ Gère le routage des commandes :
 - Ouverture d'applications
 - Lecture et création d'événements dans le calendrier Google
 - Lecture des mails Gmail
+- Contrôle Home Assistant (lumières, ventilateurs, capteurs)
 - Recherche web / actualités
 - Réponse via le LLM local (Ollama)
 """
@@ -19,6 +20,7 @@ from jarvis.volume import get_volume, set_volume, change_volume, mute, unmute, t
 from jarvis.apps import open_app, is_open_command
 from jarvis.calendar_google import get_events, is_calendar_command, is_create_event_command, create_event
 from jarvis.gmail_google import get_unread_count, get_recent_unread, is_mail_command
+from jarvis.homeassistant import turn_on, turn_off, get_temperature, get_humidity
 from config import (
     OLLAMA_MODEL,
     OLLAMA_TEMPERATURE,
@@ -30,6 +32,37 @@ from config import (
 JOURS = {
     "lundi": 0, "mardi": 1, "mercredi": 2, "jeudi": 3,
     "vendredi": 4, "samedi": 5, "dimanche": 6
+}
+
+# Mapping des appareils Home Assistant
+HA_LIGHTS = {
+    "buanderie": "light.buanderie_buanderie",
+    "chevet": "light.chambre_chevet",
+    "plafond": "light.chambre_plafond",
+    "chambre": "light.chambre_plafond",
+    "cuisine": "light.cuisine_cuisine",
+    "escalier": "light.escalier_escalier",
+    "salle de bain": "light.salle_de_bain_salle_de_bains",
+    "salle de bains": "light.salle_de_bain_salle_de_bains",
+}
+
+HA_FANS = {
+    "chambre": "fan.chambre",
+    "bureau": "fan.bureau",
+}
+
+HA_TEMPERATURES = {
+    "chambre": "sensor.chambre_temperature",
+    "bureau": "sensor.bureau_temperature",
+    "cuisine": "sensor.cuisine_temperature",
+    "buanderie": "sensor.buanderie_temperature",
+    "escalier": "sensor.escalier_temperature",
+}
+
+HA_HUMIDITY = {
+    "chambre": "sensor.chambre_humidite",
+    "bureau": "sensor.bureau_humidite",
+    "cuisine": "sensor.cuisine_humidite",
 }
 
 
@@ -150,6 +183,69 @@ def gerer_mails(texte: str) -> str | None:
     return get_unread_count()
 
 
+def gerer_home_assistant(texte: str) -> str | None:
+    """
+    Détecte et exécute les commandes Home Assistant.
+
+    Args:
+        texte: Phrase de l'utilisateur.
+
+    Returns:
+        Message de confirmation ou None.
+    """
+    t = texte.lower()
+
+    # Températures
+    if any(mot in t for mot in ["température", "temperature", "combien fait-il", "il fait combien"]):
+        for piece, entity in HA_TEMPERATURES.items():
+            if piece in t:
+                temp = get_temperature(entity)
+                if temp is not None:
+                    return f"Il fait {temp:.1f} degrés dans la {piece}."
+                return f"Je n'arrive pas à lire la température de la {piece}."
+        return "Précise la pièce (chambre, bureau, cuisine, buanderie, escalier)."
+
+    # Humidité
+    if any(mot in t for mot in ["humidité", "humidite", "taux d'humidité"]):
+        for piece, entity in HA_HUMIDITY.items():
+            if piece in t:
+                hum = get_humidity(entity)
+                if hum is not None:
+                    return f"L'humidité est de {hum:.0f} pour cent dans la {piece}."
+                return f"Je n'arrive pas à lire l'humidité de la {piece}."
+        return "Précise la pièce (chambre, bureau, cuisine)."
+
+    # Ventilateurs
+    if "ventilateur" in t or "ventilo" in t:
+        for piece, entity in HA_FANS.items():
+            if piece in t:
+                if any(mot in t for mot in ["allume", "démarre", "mets en marche", "active"]):
+                    if turn_on(entity):
+                        return f"Ventilateur de la {piece} allumé."
+                    return f"Impossible d'allumer le ventilateur de la {piece}."
+                if any(mot in t for mot in ["éteins", "eteins", "coupe", "arrête", "arrete"]):
+                    if turn_off(entity):
+                        return f"Ventilateur de la {piece} éteint."
+                    return f"Impossible d'éteindre le ventilateur de la {piece}."
+        return "Précise la pièce du ventilateur (chambre ou bureau)."
+
+    # Lumières
+    if any(mot in t for mot in ["lumière", "lumiere", "lampe", "éclairage"]):
+        for piece, entity in HA_LIGHTS.items():
+            if piece in t:
+                if any(mot in t for mot in ["allume", "démarre", "mets", "active"]):
+                    if turn_on(entity):
+                        return f"Lumière de la {piece} allumée."
+                    return f"Impossible d'allumer la lumière de la {piece}."
+                if any(mot in t for mot in ["éteins", "eteins", "coupe", "arrête", "arrete"]):
+                    if turn_off(entity):
+                        return f"Lumière de la {piece} éteinte."
+                    return f"Impossible d'éteindre la lumière de la {piece}."
+        return "Précise la pièce de la lumière."
+
+    return None
+
+
 def _prochain_jour(jour_cible: int) -> datetime:
     """Retourne la prochaine occurrence d'un jour de la semaine."""
     aujourd_hui = datetime.now()
@@ -234,7 +330,7 @@ def repondre(texte: str) -> str:
     Génère une réponse à partir de la phrase de l'utilisateur.
 
     Ordre de traitement :
-    1. Commandes système (volume, applications, calendrier, mails)
+    1. Commandes système (volume, applications, calendrier, mails, Home Assistant)
     2. Recherche web si nécessaire
     3. Réponse du LLM local (Ollama)
 
@@ -253,6 +349,11 @@ def repondre(texte: str) -> str:
     if reponse_app:
         print(f"[Apps] {reponse_app}")
         return reponse_app
+
+    reponse_ha = gerer_home_assistant(texte)
+    if reponse_ha:
+        print(f"[Home Assistant] {reponse_ha}")
+        return reponse_ha
 
     reponse_create = gerer_creation_evenement(texte)
     if reponse_create:
@@ -323,7 +424,7 @@ def repondre(texte: str) -> str:
         print(f"[DEBUG brut] {reponse}")
 
         reponse = re.sub(r"<think>.*?</think>", "", reponse, flags=re.DOTALL | re.IGNORECASE)
-        reponse = re.sub(r"Thinking\.\.\..*?(done thinking\.|$)", "", reponse, flags=re.DOTALL | re.IGNORECASE)
+        reponse = re.sub(r"Thinking\\.\\.\\..*?(done thinking\\.|$)", "", reponse, flags=re.DOTALL | re.IGNORECASE)
         reponse = reponse.strip()
 
         return reponse if reponse else "Je n’ai pas bien compris."
