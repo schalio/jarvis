@@ -22,6 +22,12 @@ try:
 except ImportError:
     WINRT_AVAILABLE = False
 
+try:
+    from pywinauto import Desktop
+    PYWINAUTO_AVAILABLE = True
+except ImportError:
+    PYWINAUTO_AVAILABLE = False
+
 from jarvis.hud import set_media_info
 from jarvis.apps import open_app
 
@@ -173,16 +179,52 @@ def _bring_deezer_to_front():
         pass
 
 
+def _click_play_by_position() -> bool:
+    """
+    Clique sur le bouton Play de Deezer par position relative
+    (cercle violet en bas au centre de la fenêtre).
+    """
+    if not PYWINAUTO_AVAILABLE:
+        print("[Media] pywinauto non disponible")
+        return False
+
+    try:
+        _bring_deezer_to_front()
+        time.sleep(0.4)
+
+        desktop = Desktop(backend="uia")
+        windows = desktop.windows(title_re=".*Deezer.*", visible_only=True)
+
+        if not windows:
+            print("[Media] Fenêtre Deezer non trouvée")
+            return False
+
+        win = windows[0]
+        win.set_focus()
+        time.sleep(0.3)
+
+        rect = win.rectangle()
+        # Bouton Play ≈ centre horizontal, ~40 px au-dessus du bas de la fenêtre
+        x = rect.left + (rect.width() // 2)
+        y = rect.bottom - 40
+
+        print(f"[Media] Clic Play à ({x}, {y})")
+        win.click_input(coords=(x - rect.left, y - rect.top))
+        return True
+
+    except Exception as e:
+        print(f"[Media] Erreur clic position : {e}")
+        return False
+
+
 def _send_space_to_deezer() -> bool:
-    """
-    Amène Deezer au premier plan et envoie Espace (play/pause confirmé par l'utilisateur).
-    """
+    """Amène Deezer au premier plan et envoie Espace."""
     try:
         import keyboard
         _bring_deezer_to_front()
-        time.sleep(0.5)
+        time.sleep(0.4)
         keyboard.send("space")
-        print("[Media] Touche Espace envoyée à Deezer")
+        print("[Media] Touche Espace envoyée")
         return True
     except Exception as e:
         print(f"[Media] Erreur envoi Espace : {e}")
@@ -235,10 +277,16 @@ def play_pause() -> str:
         if ok:
             return ""
 
-    # Secours : Espace (confirmé fonctionnel par l'utilisateur)
-    print("[Media] Tentative secours via touche Espace...")
-    if _send_space_to_deezer():
+    # Secours 1 : clic sur le bouton Play par position
+    print("[Media] Tentative clic sur bouton Play...")
+    if _click_play_by_position():
         time.sleep(0.8)
+        return ""
+
+    # Secours 2 : touche Espace
+    print("[Media] Tentative touche Espace...")
+    if _send_space_to_deezer():
+        time.sleep(0.5)
         return ""
 
     return "Impossible de contrôler la lecture."
