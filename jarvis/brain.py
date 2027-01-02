@@ -504,6 +504,7 @@ def repondre(texte: str) -> str:
                 "temperature": OLLAMA_TEMPERATURE,
                 "num_predict": OLLAMA_NUM_PREDICT,
                 "num_ctx": OLLAMA_NUM_CTX,
+                "think": False,
             }
         )
 
