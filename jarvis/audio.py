@@ -23,14 +23,33 @@ ENERGY_THRESHOLD = 0.02
 SILENCE_DURATION = 1.0  # secondes de silence pour terminer l'enregistrement
 MAX_RECORDING = 15      # secondes max
 
-# Push-to-talk : touche à gauche du 1 (détectée comme '@', scan_code 41)
+# Push-to-talk
 PTT_KEYS = ["@"]
 PTT_SCAN_CODE = 41
+PTT_JOY_BUTTON = 0        # Bouton manette (souvent A / Croix)
 PTT_DUCK_VOLUME = 20      # Volume pendant l'enregistrement (%)
 
+_joystick = None
 
-def _is_ptt_pressed() -> bool:
-    """Vérifie si la touche @ (scan 41) est pressée."""
+
+def _init_joystick():
+    """Initialise la première manette si disponible."""
+    global _joystick
+    if _joystick is not None:
+        return
+    try:
+        if not pygame.get_init():
+            pygame.init()
+        if not pygame.joystick.get_init():
+            pygame.joystick.init()
+        if pygame.joystick.get_count() > 0:
+            _joystick = pygame.joystick.Joystick(0)
+            _joystick.init()
+    except Exception:
+        pass
+
+
+def _is_keyboard_ptt() -> bool:
     try:
         if keyboard.is_pressed("@"):
             return True
@@ -42,6 +61,23 @@ def _is_ptt_pressed() -> bool:
     except Exception:
         pass
     return False
+
+
+def _is_joy_ptt() -> bool:
+    if _joystick is None:
+        _init_joystick()
+    if _joystick is None:
+        return False
+    try:
+        pygame.event.pump()
+        return bool(_joystick.get_button(PTT_JOY_BUTTON))
+    except Exception:
+        return False
+
+
+def _is_ptt_pressed() -> bool:
+    """Clavier ou manette."""
+    return _is_keyboard_ptt() or _is_joy_ptt()
 
 
 def _ensure_mixer():
@@ -139,7 +175,7 @@ def record_command() -> np.ndarray | None:
 
 def record_ptt() -> np.ndarray | None:
     """
-    Enregistre tant que la touche push-to-talk est maintenue.
+    Enregistre tant que le push-to-talk est maintenu (clavier ou manette).
     Baisse le volume pendant l'enregistrement et le restaure à la fin.
 
     Returns:
